@@ -1,0 +1,11 @@
+{
+  "name": "skye-raffle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Skye Bar raffle: Google Apps Script web app (registration, staff dashboard, TV display) backed by Google Sheets.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "loadtest": "node tools/loadtest.js"
+  },
+  "license": "UNLICENSED"
+}

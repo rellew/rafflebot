@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+  <style>
+    .wrap { max-width: 1100px; }
+    header { background: var(--bg); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header h1 { font-size: 19px; margin: 0; flex: 1; }
+    nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+    nav button { border: 0; background: #eef1f6; border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; cursor: pointer; }
+    nav button.active { background: var(--brand); color: #fff; }
+    nav .badge { background: var(--warn); color: #fff; border-radius: 999px; padding: 0 7px; margin-left: 4px; font-size: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .stat b { display: block; font-size: 26px; }
+    .stat span { color: var(--muted); font-size: 13px; }
+    .winner-card { text-align: center; border: 3px solid var(--ok); }
+    .winner-card .name { font-size: 34px; font-weight: 800; margin: 6px 0; }
+    .winner-card .tk { font-family: ui-monospace, Menlo, monospace; font-size: 24px; font-weight: 800; letter-spacing: 2px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .countdown { font-size: 13px; color: var(--muted); }
+    .countdown.late { color: var(--bad); font-weight: 700; }
+    .qr-sheet { text-align: center; }
+    .qr-sheet #qr { display: inline-block; padding: 14px; background: #fff; }
+    .qr-sheet h2 { font-size: 30px; }
+    .scroll { overflow-x: auto; }
+    @media print {
+      header, nav, .noprint { display: none !important; }
+      body { background: #fff; }
+      .card { box-shadow: none; }
+    }
+    .code { white-space: nowrap; font-family: ui-monospace, Menlo, monospace; }
+    @media (max-width: 640px) {
+      .hide-sm { display: none; }
+      td, th { font-size: 14px; }
+      /* Winners table becomes stacked cards so action buttons are never cut off. */
+      .stack thead { display: none; }
+      .stack tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+      .stack td { display: block; border: 0; padding: 2px 0; }
+      header h1 { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login -->
+  <div class="wrap" id="loginView" style="max-width:420px;margin-top:40px">
+    <form class="card" id="loginForm">
+      <h2>Raffle staff sign in</h2>
+      <label for="staffName">Your name</label>
+      <input type="text" id="staffName" autocomplete="nickname" maxlength="30" required>
+      <label for="passcode">Staff passcode</label>
+      <input type="password" id="passcode" autocomplete="current-password" required>
+      <div id="loginMsg"></div>
+      <button class="btn block" style="margin-top:14px" id="loginBtn" type="submit">Sign in</button>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="appView" class="hidden">
+    <header>
+      <h1 id="hdrTitle">Raffle</h1>
+      <span id="hdrUser" class="muted" style="color:#c9d3e6"></span>
+      <button class="btn small secondary" id="logoutBtn">Sign out</button>
+    </header>
+    <nav id="tabs">
+      <button data-tab="draw" class="active">Draw</button>
+      <button data-tab="winners">Winners <span class="badge hidden" id="awaitBadge"></span></button>
+      <button data-tab="claim">Claim / Search</button>
+      <button data-tab="prizes">Prizes</button>
+      <button data-tab="dupes">Duplicates</button>
+      <button data-tab="settings">Settings</button>
+      <button data-tab="qr">QR &amp; Links</button>
+    </nav>
+    <div class="wrap">
+      <div id="connMsg"></div>
+      <div id="globalMsg"></div>
+
+      <!-- DRAW -->
+      <section data-panel="draw">
+        <div class="stats" id="stats"></div>
+        <div class="card">
+          <h2>Draw a winner</h2>
+          <div class="row">
+            <div class="grow">
+              <label for="prizeSel">Prize</label>
+              <select id="prizeSel"></select>
+            </div>
+            <div class="grow">
+              <label for="roundSel">Round</label>
+              <select id="roundSel"></select>
+            </div>
+          </div>
+          <div id="customPrizeRow" class="hidden">
+            <label for="customPrize">Prize description</label>
+            <input type="text" id="customPrize" maxlength="80" placeholder="e.g. Branded koozie">
+          </div>
+          <p class="muted" id="modeNote"></p>
+          <button class="btn block big ok" id="drawBtn">🎉 Draw winner</button>
+        </div>
+        <div id="drawResult"></div>
+      </section>
+
+      <!-- WINNERS -->
+      <section data-panel="winners" class="hidden">
+        <div class="card">
+          <div class="row"><h2 class="grow" style="margin:0">Winners</h2>
+            <select id="winFilter" style="width:auto">
+              <option value="">All</option><option>Awaiting Claim</option><option>Claimed</option>
+              <option>Expired</option><option>Forfeited</option>
+            </select>
+          </div>
+          <div class="scroll"><table class="stack">
+            <thead><tr><th>Time</th><th>Winner</th><th>Prize</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="winBody"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- CLAIM / SEARCH -->
+      <section data-panel="claim" class="hidden">
+        <form class="card" id="searchForm">
+          <h2>Find a guest</h2>
+          <div class="row">
+            <input class="grow" type="text" id="searchQ" placeholder="Name, phone, email or ticket code" autocomplete="off">
+            <button class="btn" type="submit" id="searchBtn">Search</button>
+          </div>
+          <p class="muted">Ask the guest to show their winning ticket code or winner email, and check that the name matches.</p>
+        </form>
+        <div id="searchResults"></div>
+      </section>
+
+      <!-- PRIZES -->
+      <section data-panel="prizes" class="hidden">
+        <form class="card" id="prizeForm">
+          <h2 id="prizeFormTitle">Add a prize</h2>
+          <input type="hidden" id="pId">
+          <div class="row">
+            <div class="grow"><label for="pName">Name</label><input type="text" id="pName" maxlength="80" required></div>
+            <div style="flex:0 0 120px"><label for="pQty">Quantity</label><input type="number" id="pQty" min="0" max="10000" required></div>
+          </div>
+          <div class="row">
+            <div class="grow"><label for="pSponsor">Sponsor / distributor</label><input type="text" id="pSponsor" maxlength="80"></div>
+            <div class="grow"><label for="pDesc">Description</label><input type="text" id="pDesc" maxlength="200"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="pActive" checked> Active (available for drawing)</label>
+          <div class="row">
+            <button class="btn" type="submit" id="prizeSaveBtn">Save prize</button>
+            <button class="btn secondary hidden" type="button" id="prizeCancelBtn">Cancel edit</button>
+          </div>
+        </form>
+        <div class="card scroll">
+          <table>
+            <thead><tr><th>Prize</th><th>Total</th><th>Left</th><th>Claimed</th><th></th></tr></thead>
+            <tbody id="prizeBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DUPLICATES -->
+      <section data-panel="dupes" class="hidden">
+        <div class="card scroll">
+          <div class="row"><h2 class="grow" style="margin:0">Rejected &amp; flagged registrations</h2>
+            <button class="btn small secondary" id="dupRefresh">Refresh</button></div>
+          <table>
+            <thead><tr><th>Time</th><th>Reason</th><th>Name</th><th class="hide-sm">Contact entered</th><th>Matched</th></tr></thead>
+            <tbody id="dupBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section data-panel="settings" class="hidden">
+        <form class="card" id="settingsForm">
+          <h2>Event settings</h2>
+          <label class="check"><input type="checkbox" name="registrationOpen"> <b>Registration open</b></label>
+          <label for="sWinMode">Repeat winners</label>
+          <select name="winMode" id="sWinMode">
+            <option value="PER_PERSON">One win per person: after a guest wins, all their tickets are out</option>
+            <option value="PER_TICKET">One win per ticket: only the winning ticket is removed</option>
+          </select>
+          <div class="row">
+            <div class="grow"><label>Claim window (minutes, 0 = none)</label><input type="number" name="claimMinutes" min="0" max="240"></div>
+            <div class="grow"><label>Tickets per guest</label><input type="number" name="ticketsPerGuest" min="1" max="20"></div>
+            <div class="grow"><label>Winners on TV display</label><input type="number" name="displayCount" min="1" max="30"></div>
+          </div>
+          <label class="check"><input type="checkbox" name="notifyEmail"> Email winners (free, via Gmail)</label>
+          <label class="check"><input type="checkbox" name="notifySms"> Text winners via Twilio (paid; requires setup)</label>
+          <label class="check"><input type="checkbox" name="requireAge21"> Require 21+ confirmation</label>
+          <label class="check"><input type="checkbox" name="offerSmsMarketing"> Offer optional SMS marketing opt-in</label>
+          <div class="row">
+            <div class="grow"><label>Raffle title</label><input type="text" name="raffleTitle" maxlength="120"></div>
+            <div class="grow"><label>Venue name</label><input type="text" name="venueName" maxlength="120"></div>
+            <div class="grow"><label>Event name</label><input type="text" name="eventName" maxlength="120"></div>
+          </div>
+          <label>Claim location (winners are told "Come to ___ to claim your prize")</label>
+          <input type="text" name="claimLocation" maxlength="120" placeholder="the prize table">
+          <label>Rounds (one per line)</label>
+          <textarea name="rounds" rows="5"></textarea>
+          <div class="row">
+            <div class="grow"><label>Official rules URL (https://…)</label><input type="text" name="officialRulesUrl" maxlength="300"></div>
+            <div class="grow"><label>Privacy contact (shown to guests)</label><input type="text" name="privacyContact" maxlength="120"></div>
+          </div>
+          <div id="settingsMsg"></div>
+          <button class="btn" type="submit" id="settingsBtn" style="margin-top:12px">Save settings</button>
+        </form>
+      </section>
+
+      <!-- QR -->
+      <section data-panel="qr" class="hidden">
+        <div class="card qr-sheet">
+          <h2 id="qrTitle"></h2>
+          <p style="font-size:20px;margin:0 0 12px"><b>Scan to enter. It's free!</b> Every guest gets <span id="qrTickets"></span> tickets.</p>
+          <div id="qr"></div>
+          <p style="font-size:18px">Winners drawn all game long. <b>Must be present to win.</b></p>
+          <p class="muted" id="qrVenue"></p>
+          <button class="btn noprint" onclick="window.print()">Print this sign</button>
+        </div>
+        <div class="card noprint">
+          <h3>Links</h3>
+          <p><b>Guest registration (QR code target):</b><br><a id="lnkReg" target="_blank"></a></p>
+          <p><b>TV winner display:</b><br><a id="lnkDisp" target="_blank"></a></p>
+          <p><b>Staff dashboard:</b><br><a id="lnkAdmin" target="_blank"></a></p>
+          <p class="muted">The QR code points to the deployment URL, which stays the same when you update the deployment (Deploy → Manage deployments → Edit → New version).
+            If the QR code doesn't appear, generate one for the registration link with any QR tool.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <?!= include('ClientLib') ?>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+    var S = { token: null, name: '', data: null, tab: 'draw' };
+    try { S.token = sessionStorage.getItem('rt'); S.name = sessionStorage.getItem('rn') || ''; } catch (e) {}
+
+    function api(fn) {
+      var args = [fn, S.token].concat(Array.prototype.slice.call(arguments, 1));
+      return call.apply(null, args).then(function (r) {
+        if (r && r.auth) { signOut(r.error); throw new Error(r.error); }
+        return r;
+      });
+    }
+    function flash(el, kind, text) { el.innerHTML = text ? '<div class="notice ' + kind + '">' + esc(text) + '</div>' : ''; }
+
+    // ---------- auth ----------
+    $('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('loginBtn'); busy(btn, true, 'Signing in…');
+      call('staffLogin', $('staffName').value, $('passcode').value).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) return flash($('loginMsg'), 'bad', r.message);
+        S.token = r.token; S.name = r.name;
+        try { sessionStorage.setItem('rt', r.token); sessionStorage.setItem('rn', r.name); } catch (e2) {}
+        $('passcode').value = '';
+        start();
+      }).catch(function (err) { busy(btn, false); flash($('loginMsg'), 'bad', err.message); });
+    });
+    function signOut(msg) {
+      if (S.token) call('staffLogout', S.token).catch(function () {});
+      S.token = null;
+      try { sessionStorage.removeItem('rt'); } catch (e) {}
+      $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');
+      flash($('loginMsg'), msg ? 'warn' : '', msg || '');
+    }
+    $('logoutBtn').onclick = function () { signOut(); };
+
+    // ---------- tabs ----------
+    $('tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      showTab(b.dataset.tab);
+    });
+    function showTab(t) {
+      if (S.tab !== t) flash($('globalMsg'), '', '');
+      S.tab = t;
+      document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
+      document.querySelectorAll('[data-panel]').forEach(function (p) { p.classList.toggle('hidden', p.dataset.panel !== t); });
+      if (t === 'dupes') loadDupes();
+      if (t === 'qr') loadLinks();
+      if (t === 'settings') fillSettings();
+    }
+
+    // ---------- dashboard data ----------
+    var pollTimer = null;
+    function start() {
+      $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+      $('hdrUser').textContent = 'Signed in as ' + S.name;
+      refresh(true);
+      clearInterval(pollTimer);
+      pollTimer = setInterval(function () { if (!document.hidden) refresh(false); }, 15000);
+      setInterval(tickCountdowns, 1000);
+    }
+    function refresh(initial) {
+      return api('adminDashboard').then(function (r) {
+        if (!r.ok) return flash($('connMsg'), 'bad', r.error);
+        flash($('connMsg'), '', '');
+        S.data = r; S.skew = r.serverTime - Date.now();
+        render(initial);
+      }).catch(function (e) { if (S.token) flash($('connMsg'), 'warn', 'Connection problem: ' + e.message + ' (retrying)'); });
+    }
+
+    function render(initial) {
+      var d = S.data, st = d.stats, s = d.settings;
+      $('hdrTitle').textContent = s.raffleTitle + ' · Staff';
+      $('stats').innerHTML = [
+        ['Guests', st.guests], ['Tickets', st.tickets], ['Eligible tickets', st.eligible], ['Winners', st.winners],
+        ['Claimed', st.claimed], ['Awaiting claim', st.awaiting], ['Need redraw', d.draws.filter(function (x) { return x.needsRedraw; }).length],
+        ['Prizes left', st.inventory]
+      ].map(function (x) { return '<div class="stat"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>'; }).join('') +
+        (s.registrationOpen ? '' : '<div class="stat"><b style="color:var(--bad)">Closed</b><span>Registration</span></div>');
+      $('awaitBadge').textContent = st.awaiting; $('awaitBadge').classList.toggle('hidden', !st.awaiting);
+      $('modeNote').textContent = (s.winMode === 'PER_PERSON' ? 'One win per person.' : 'One win per ticket (guests can win again with other tickets).') +
+        (s.claimMinutes ? ' Winners have ' + s.claimMinutes + ' minutes to claim.' : ' No claim deadline.');
+
+      // prize + round selects (keep current selection)
+      // Keep the staff member's explicit choice; otherwise default to the first prize in stock.
+      var ps = $('prizeSel'), cur = S.prizeChoice;
+      var opts = d.prizes.filter(function (p) { return p.active; }).map(function (p) {
+        return '<option value="' + esc(p.prizeId) + '"' + (p.remaining < 1 ? ' disabled' : '') + '>' + esc(p.name) +
+          (p.sponsor ? ' (' + esc(p.sponsor) + ')' : '') + ' · ' + p.remaining + ' left</option>';
+      });
+      opts.push('<option value="__custom">Other (type a description)…</option>');
+      ps.innerHTML = opts.join('');
+      if (cur && ps.querySelector('option[value="' + CSS.escape(cur) + '"]:not([disabled])')) ps.value = cur;
+      else { var firstOk = ps.querySelector('option:not([disabled])'); if (firstOk) ps.value = firstOk.value; }
+      $('customPrizeRow').classList.toggle('hidden', ps.value !== '__custom');
+      var rs = $('roundSel'), rcur = rs.value;
+      rs.innerHTML = '<option value="">(none)</option>' + s.rounds.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+      if (rcur) rs.value = rcur;
+
+      renderWinners(); renderPrizes();
+      if (initial && S.tab === 'settings') fillSettings();
+    }
+    $('prizeSel').onchange = function () {
+      S.prizeChoice = this.value;
+      $('customPrizeRow').classList.toggle('hidden', this.value !== '__custom');
+    };
+
+    // ---------- draw ----------
+    $('drawBtn').onclick = function () {
+      var btn = this, prize = $('prizeSel').value;
+      var opts = { round: $('roundSel').value, requestId: newId() };
+      if (prize === '__custom') opts.customPrize = $('customPrize').value; else opts.prizeId = prize;
+      busy(btn, true, 'Drawing…');
+      api('adminDraw', opts).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) return flash($('drawResult'), 'bad', r.error);
+        showDrawResult(r);
+        refresh();
+      }).catch(function (e) {
+        busy(btn, false);
+        flash($('drawResult'), 'warn', 'Connection problem: ' + e.message + '. Check the Winners tab before drawing again: the draw may have gone through.');
+        refresh();
+      });
+    };
+    function notifSummary(list) {
+      return (list || []).map(function (n) {
+        var kind = n.status === 'Sent' ? 'ok' : n.status === 'Failed' ? 'bad' : 'warn';
+        return '<div class="notice ' + kind + '">' + esc(n.channel) + ': ' + esc(n.status) +
+          (n.recipient ? ' to ' + esc(n.recipient) : '') + (n.detail ? ' (' + esc(n.detail) + ')' : '') + '</div>';
+      }).join('');
+    }
+    function showDrawResult(r) {
+      var w = r.draw;
+      $('drawResult').innerHTML = '<div class="card winner-card">' +
+        '<div class="muted">' + (w.redrawOf ? 'Redraw winner' : 'Winner') + (w.round ? ' · ' + esc(w.round) : '') + '</div>' +
+        '<div class="name">' + esc(w.winnerName) + '</div>' +
+        '<div>wins <b>' + esc(w.prize) + '</b></div>' +
+        '<div class="tk">' + esc(w.ticketId) + '</div>' +
+        '<div class="muted">Picked from ' + w.eligible + ' eligible tickets' + (w.claimDeadline ? ' · claim by ' + fmtTime(w.claimDeadline) : '') + '</div>' +
+        notifSummary(r.notifications) +
+        '<div class="actions" style="justify-content:center;margin-top:10px">' +
+        '<button class="btn ok" data-act="claim" data-id="' + esc(w.drawId) + '">Mark claimed</button>' +
+        '<button class="btn secondary" data-act="resend" data-id="' + esc(w.drawId) + '">Resend notice</button></div></div>';
+    }
+
+    // ---------- winners ----------
+    function statusChip(s) { return '<span class="chip ' + esc(s.split(' ')[0]) + '">' + esc(s) + '</span>'; }
+    function actionButtons(w) {
+      var b = [];
+      if (w.status === 'Awaiting Claim' || (w.status === 'Expired' && !w.redrawnAs)) {
+        b.push('<button class="btn small ok" data-act="claim" data-id="' + esc(w.drawId) + '">Claim</button>');
+        b.push('<button class="btn small secondary" data-act="resend" data-id="' + esc(w.drawId) + '">Resend</button>');
+        b.push('<button class="btn small bad" data-act="forfeit" data-id="' + esc(w.drawId) + '">Forfeit</button>');
+      }
+      if (w.needsRedraw) b.push('<button class="btn small warn" data-act="redraw" data-id="' + esc(w.drawId) + '">Redraw prize</button>');
+      b.push('<button class="btn small secondary" data-act="log" data-id="' + esc(w.drawId) + '">Log</button>');
+      return '<div class="actions">' + b.join('') + '</div>';
+    }
+    function renderWinners() {
+      var f = $('winFilter').value;
+      var rows = S.data.draws.filter(function (w) { return !f || w.status === f; });
+      $('winBody').innerHTML = rows.length ? rows.map(function (w) {
+        return '<tr><td>' + fmtTime(w.drawnAt) + (w.round ? '<div class="muted">' + esc(w.round) + '</div>' : '') + '</td>' +
+          '<td><b>' + esc(w.winnerName) + '</b><div class="muted code">' + esc(w.ticketId) + '</div>' +
+          (w.flag ? '<div class="muted" style="color:var(--warn)">⚠ ' + esc(w.flag) + '</div>' : '') + '</td>' +
+          '<td>' + esc(w.prize) + (w.redrawOf ? '<div class="muted">redraw</div>' : '') + '</td>' +
+          '<td>' + statusChip(w.status) +
+          (w.status === 'Awaiting Claim' && w.claimDeadline ? '<div class="countdown" data-deadline="' + w.claimDeadline + '"></div>' : '') +
+          (w.resolvedAt ? '<div class="muted">' + fmtTime(w.resolvedAt) + (w.resolvedBy ? ' · ' + esc(w.resolvedBy) : '') + (w.lateClaim ? ' (late)' : '') + '</div>' : '') +
+          (w.redrawnAs ? '<div class="muted">redrawn</div>' : '') + '</td>' +
+          '<td>' + actionButtons(w) + '<div class="logbox" data-log="' + esc(w.drawId) + '"></div></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No winners yet.</td></tr>';
+      tickCountdowns();
+    }
+    $('winFilter').onchange = renderWinners;
+    function tickCountdowns() {
+      var now = Date.now() + (S.skew || 0);
+      document.querySelectorAll('.countdown').forEach(function (el) {
+        var left = Math.round((+el.dataset.deadline - now) / 1000);
+        el.classList.toggle('late', left <= 0);
+        el.textContent = left > 0 ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' left to claim' : 'Claim window passed';
+      });
+    }
+
+    // Shared action handler for Draw / Winners / Search panels.
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var id = b.dataset.id, act = b.dataset.act;
+      if (act === 'claim') return doClaim(b, id, false);
+      if (act === 'forfeit') {
+        if (!confirm('Forfeit this prize? The guest will no longer be able to claim it, and you can redraw it.')) return;
+        busy(b, true, '…');
+        return api('adminForfeit', id).then(function (r) { busy(b, false); afterAction(r, 'Prize forfeited. Use "Redraw prize" to pick a new winner.'); });
+      }
+      if (act === 'redraw') {
+        if (!confirm('Draw a new winner for this prize? The original winning ticket stays out of the drawing.')) return;
+        busy(b, true, 'Drawing…');
+        return api('adminRedraw', id, newId()).then(function (r) {
+          busy(b, false);
+          if (!r.ok) return flash($('globalMsg'), 'bad', r.error);
+          showTab('draw'); showDrawResult(r); refresh();
+        });
+      }
+      if (act === 'resend') {
+        busy(b, true, 'Sending…');
+        return api('adminResend', id).then(function (r) {
+          busy(b, false);
+          if (!r.ok) return flash($('globalMsg'), 'bad', r.error);
+          $('globalMsg').innerHTML = notifSummary(r.notifications);
+        });
+      }
+      if (act === 'log') {
+        var box = document.querySelector('[data-log="' + CSS.escape(id) + '"]');
+        if (box.innerHTML) { box.innerHTML = ''; return; }
+        return api('adminNotifications', id).then(function (r) {
+          box.innerHTML = r.ok ? (r.notifications.length ? r.notifications.map(function (n) {
+            return '<div class="muted">' + fmtTime(n.at) + ' ' + esc(n.channel) + ' ' + esc(n.status) + ' ' + esc(n.detail) + '</div>';
+          }).join('') : '<div class="muted">No notifications sent.</div>') : esc(r.error);
+        });
+      }
+      if (act === 'dq' || act === 'reinstate') {
+        var note = act === 'dq' ? prompt('Reason for disqualifying this guest (e.g. duplicate entry):') : '';
+        if (act === 'dq' && note === null) return;
+        return api('adminSetGuestStatus', id, act === 'dq' ? 'Disqualified' : 'Active', note).then(function (r) {
+          afterAction(r, act === 'dq' ? 'Guest disqualified; their tickets are out of the drawing.' : 'Guest reinstated.');
+          runSearch();
+        });
+      }
+    });
+    function doClaim(b, id, late) {
+      busy(b, true, 'Claiming…');
+      api('adminClaim', id, late).then(function (r) {
+        busy(b, false);
+        if (r.ok && r.needsLateConfirm) {
+          if (confirm('The claim window ended at ' + r.deadline + '. Give the prize anyway?')) doClaim(b, id, true);
+          return;
+        }
+        afterAction(r, r.ok ? '✅ ' + r.draw.winnerName + ' claimed ' + r.draw.prize + '. Hand over the prize!' : '');
+        if (r.ok && S.tab === 'claim') runSearch();
+      }).catch(function (e) { busy(b, false); flash($('globalMsg'), 'bad', e.message); });
+    }
+    function afterAction(r, okMsg) {
+      if (!r.ok) flash($('globalMsg'), 'bad', r.error); else if (okMsg) flash($('globalMsg'), 'ok', okMsg);
+      window.scrollTo(0, 0);
+      refresh();
+    }
+
+    // ---------- search / claim ----------
+    $('searchForm').addEventListener('submit', function (e) { e.preventDefault(); runSearch(); });
+    function runSearch() {
+      var q = $('searchQ').value.trim(); if (q.length < 2) return;
+      var btn = $('searchBtn'); busy(btn, true, '…');
+      api('adminSearch', q).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) return flash($('searchResults'), 'bad', r.error);
+        if (!r.results.length) return flash($('searchResults'), 'info', 'No guests found.');
+        $('searchResults').innerHTML = r.results.map(function (g) {
+          var wins = g.draws.map(function (w) {
+            return '<div class="notice ' + (w.status === 'Awaiting Claim' ? 'info' : w.status === 'Claimed' ? 'ok' : 'warn') + '">' +
+              '🏆 <b>' + esc(w.prize) + '</b> · ticket ' + esc(w.ticketId) + ' · ' + statusChip(w.status) +
+              (w.claimDeadline && w.status === 'Awaiting Claim' ? ' · claim by ' + fmtTime(w.claimDeadline) : '') +
+              (w.resolvedAt ? ' · ' + fmtTime(w.resolvedAt) + ' by ' + esc(w.resolvedBy || '') : '') +
+              '<div style="margin-top:6px">' + actionButtons({ drawId: w.drawId, status: w.status, redrawnAs: w.redrawnAs,
+                needsRedraw: (w.status === 'Expired' || w.status === 'Forfeited') && !w.redrawnAs }) + '</div></div>';
+          }).join('');
+          return '<div class="card"><div class="row"><h3 class="grow" style="margin:0">' + esc(g.name) + '</h3>' +
+            (g.status !== 'Active' ? '<span class="chip Forfeited">' + esc(g.status) + '</span>' : '') + '</div>' +
+            '<div class="muted">' + esc(g.phone) + ' · ' + esc(g.email) + ' · registered ' + fmtTime(g.registeredAt) + ' · ' + esc(g.guestId) + '</div>' +
+            (g.notes ? '<div class="notice warn">' + esc(g.notes) + '</div>' : '') +
+            (wins || '<p class="muted">No wins yet.</p>') +
+            '<div class="tickets">' + g.tickets.map(function (t) {
+              return '<div class="ticket" style="' + (t.status !== 'Eligible' ? 'opacity:.5' : '') + '">' + esc(t.id) + '<div class="muted">' + esc(t.status) + '</div></div>';
+            }).join('') + '</div>' +
+            (g.status === 'Active' ? '<button class="btn small secondary" data-act="dq" data-id="' + esc(g.guestId) + '">Disqualify guest</button>'
+              : '<button class="btn small secondary" data-act="reinstate" data-id="' + esc(g.guestId) + '">Reinstate guest</button>') +
+            '</div>';
+        }).join('');
+      }).catch(function (e) { busy(btn, false); flash($('searchResults'), 'bad', e.message); });
+    }
+
+    // ---------- prizes ----------
+    function renderPrizes() {
+      $('prizeBody').innerHTML = S.data.prizes.length ? S.data.prizes.map(function (p, i) {
+        return '<tr><td><b>' + esc(p.name) + '</b>' + (p.active ? '' : ' <span class="chip">inactive</span>') +
+          '<div class="muted">' + esc([p.sponsor, p.description].filter(Boolean).join(' · ')) + '</div></td>' +
+          '<td>' + p.quantity + '</td><td>' + p.remaining + '</td><td>' + p.claimed + '</td>' +
+          '<td><button class="btn small secondary" data-edit="' + i + '">Edit</button></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No prizes yet. Add your swag above, or type a description when drawing.</td></tr>';
+    }
+    $('prizeBody').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-edit]'); if (!b) return;
+      var p = S.data.prizes[+b.dataset.edit];
+      $('pId').value = p.prizeId; $('pName').value = p.name; $('pQty').value = p.quantity;
+      $('pSponsor').value = p.sponsor || ''; $('pDesc').value = p.description || ''; $('pActive').checked = p.active;
+      $('prizeFormTitle').textContent = 'Edit prize'; $('prizeCancelBtn').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    });
+    function resetPrizeForm() {
+      $('prizeForm').reset(); $('pId').value = ''; $('pActive').checked = true;
+      $('prizeFormTitle').textContent = 'Add a prize'; $('prizeCancelBtn').classList.add('hidden');
+    }
+    $('prizeCancelBtn').onclick = resetPrizeForm;
+    $('prizeForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = $('prizeSaveBtn'); busy(btn, true, 'Saving…');
+      api('adminSavePrize', { prizeId: $('pId').value, name: $('pName').value, quantity: $('pQty').value,
+        sponsor: $('pSponsor').value, description: $('pDesc').value, active: $('pActive').checked }).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) return flash($('globalMsg'), 'bad', r.error);
+        resetPrizeForm(); flash($('globalMsg'), 'ok', 'Prize saved.'); refresh();
+      });
+    });
+
+    // ---------- duplicates ----------
+    function loadDupes() {
+      api('adminDuplicates').then(function (r) {
+        if (!r.ok) return;
+        $('dupBody').innerHTML = r.duplicates.length ? r.duplicates.map(function (d) {
+          return '<tr><td>' + fmtTime(d.at) + '</td><td>' + esc(d.reason) + '</td><td>' + esc(d.name) + '</td>' +
+            '<td class="hide-sm">' + esc(d.email) + '<br>' + esc(d.phone) + '</td><td>' + esc(d.matched) + '</td></tr>';
+        }).join('') : '<tr><td colspan="5" class="muted">None so far.</td></tr>';
+      });
+    }
+    $('dupRefresh').onclick = loadDupes;
+
+    // ---------- settings ----------
+    function fillSettings() {
+      if (!S.data) return;
+      var s = S.data.settings, f = $('settingsForm');
+      Array.prototype.forEach.call(f.elements, function (el) {
+        if (!el.name) return;
+        if (el.type === 'checkbox') el.checked = !!s[el.name];
+        else if (el.name === 'rounds') el.value = s.rounds.join('\n');
+        else el.value = s[el.name] == null ? '' : s[el.name];
+      });
+    }
+    $('settingsForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var patch = {};
+      Array.prototype.forEach.call(this.elements, function (el) {
+        if (!el.name) return;
+        patch[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+      });
+      var btn = $('settingsBtn'); busy(btn, true, 'Saving…');
+      api('adminSaveSettings', patch).then(function (r) {
+        busy(btn, false);
+        if (!r.ok) return flash($('settingsMsg'), 'bad', r.error);
+        flash($('settingsMsg'), 'ok', 'Settings saved.');
+        refresh().then(fillSettings);
+      });
+    });
+
+    // ---------- QR ----------
+    var qrDone = false;
+    function loadLinks() {
+      api('adminLinks').then(function (r) {
+        if (!r.ok) return;
+        [['lnkReg', r.registerUrl], ['lnkDisp', r.displayUrl], ['lnkAdmin', r.adminUrl]].forEach(function (x) { $(x[0]).href = x[1]; $(x[0]).textContent = x[1]; });
+        var s = S.data.settings;
+        $('qrTitle').textContent = s.raffleTitle; $('qrTickets').textContent = s.ticketsPerGuest;
+        $('qrVenue').textContent = s.venueName;
+        if (!qrDone && window.QRCode) {
+          new QRCode($('qr'), { text: r.registerUrl, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M });
+          qrDone = true;
+        }
+      });
+    }
+
+    if (S.token) start();
+  </script>
+</body>
+</html>

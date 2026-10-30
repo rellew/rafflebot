@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+  <style>
+    html { background: #f3f5f9; }
+    body { min-height: 100vh; background: linear-gradient(180deg, #0d1b2a 0, #0d1b2a 220px, #f3f5f9 220px) no-repeat; }
+    .hero { color: #fff; text-align: center; padding: 22px 8px 14px; }
+    .hero h1 { font-size: 26px; margin-bottom: 6px; }
+    .hero p { margin: 0; opacity: .9; }
+    .consent-text { font-size: 14px; }
+    .done h2 { font-size: 26px; }
+    .live { display: flex; gap: 10px; align-items: center; }
+    .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: 0 0 12px; animation: pulse 2s infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+    #winOverlay { position: fixed; inset: 0; z-index: 50; background: #ffcc00; color: #14213d; display: flex;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+    #winOverlay.flash { animation: winflash .6s ease-in-out 6; }
+    @keyframes winflash { 50% { background: #ffffff; } }
+    #winOverlay .big { font-size: 46px; font-weight: 900; line-height: 1.05; margin: 8px 0 14px; }
+    #winOverlay .prize { font-size: 24px; font-weight: 800; }
+    #winOverlay .code { font-family: ui-monospace, Menlo, monospace; font-size: 30px; font-weight: 900; letter-spacing: 3px;
+      background: #fff; border-radius: 12px; padding: 10px 16px; margin: 14px 0; }
+    #winOverlay .where { font-size: 20px; margin-bottom: 18px; }
+    .won-row { border-left: 5px solid #ffcc00; padding-left: 10px; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1 id="title"></h1>
+      <p id="venue"></p>
+    </div>
+
+    <div class="card" id="closed" hidden>
+      <h2>Registration is closed</h2>
+      <p>Thanks for coming out! Keep an eye on the TVs for winners.</p>
+    </div>
+
+    <form class="card" id="form" novalidate autocomplete="on">
+      <p>Enter for a chance to win free swag from our promotional partners!</p>
+      <p><b>Entry is completely free</b>, and each guest receives <b id="ticketCount">five</b> raffle tickets.
+        One entry per person. Winners are selected throughout the game and notified directly.
+        <b>Must be present to win.</b></p>
+
+      <label for="firstName">First name</label>
+      <input type="text" id="firstName" name="firstName" autocomplete="given-name" maxlength="50" required>
+      <div class="err" data-for="firstName"></div>
+
+      <label for="lastName">Last name</label>
+      <input type="text" id="lastName" name="lastName" autocomplete="family-name" maxlength="50" required>
+      <div class="err" data-for="lastName"></div>
+
+      <label for="phone">Mobile phone</label>
+      <input type="tel" id="phone" name="phone" autocomplete="tel-national" inputmode="tel" placeholder="(555) 123-4567" maxlength="20" required>
+      <div class="err" data-for="phone"></div>
+
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" required>
+      <div class="err" data-for="email"></div>
+
+      <p class="muted" id="winnerContact"></p>
+
+      <div class="hp" aria-hidden="true">
+        <label for="website">Leave this empty</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <label class="check"><input type="checkbox" id="rulesAccepted" required>
+        <span class="consent-text"><b>Required:</b> <span id="rulesText"></span> <span id="rulesLink"></span></span></label>
+      <div class="err" data-for="rulesAccepted"></div>
+
+      <div id="ageRow">
+        <label class="check"><input type="checkbox" id="ageConfirmed">
+          <span class="consent-text"><b>Required:</b> <span id="ageText"></span></span></label>
+        <div class="err" data-for="ageConfirmed"></div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="emailConsent">
+        <span class="consent-text"><b>Optional:</b> <span id="emailText"></span></span></label>
+
+      <div id="smsRow" hidden>
+        <label class="check"><input type="checkbox" id="smsConsent">
+          <span class="consent-text"><b>Optional:</b> <span id="smsText"></span></span></label>
+      </div>
+
+      <div id="formMsg"></div>
+      <button class="btn block big" type="submit" id="submitBtn">Enter the raffle</button>
+      <p class="muted" id="privacy" style="margin-top:12px"></p>
+    </form>
+
+    <div class="card done hidden" id="done">
+      <h2 id="doneTitle"></h2>
+      <p>You're entered! Here are your raffle tickets:</p>
+      <div class="tickets" id="ticketList"></div>
+      <div class="notice info live"><span class="pulse"></span>
+        <span><b>Keep this screen open.</b> It lights up if you win, no announcement needed. Check it whenever you look at your phone.</span></div>
+      <div id="myWins"></div>
+      <p>If you win, we'll also email you, and your name will appear on the TVs.
+        Come to <span id="claimWhere">the prize table</span> to claim your prize. <b>You must be present to win.</b></p>
+      <p class="muted">Tip: bookmark this page or take a screenshot of your tickets.</p>
+    </div>
+  </div>
+
+  <div id="winOverlay" class="hidden" role="alertdialog" aria-live="assertive">
+    <div style="font-size:64px">🏆</div>
+    <div class="big">YOU WON!</div>
+    <div class="prize" id="winPrize"></div>
+    <div class="code" id="winCode"></div>
+    <div class="where" id="winWhere"></div>
+    <button class="btn big" id="winOk" style="min-width:240px">On my way!</button>
+  </div>
+
+  <?!= include('ClientLib') ?>
+  <script>
+    var CONFIG = <?!= config ?>;
+    var EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+    var PHONE_RE = /^(\+1\s?)?(\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/;
+    var submissionId = newId();
+    var $ = function (id) { return document.getElementById(id); };
+
+    (function init() {
+      $('title').textContent = CONFIG.raffleTitle;
+      $('venue').textContent = CONFIG.venueName + (CONFIG.eventName ? ' · ' + CONFIG.eventName : '');
+      var words = ['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
+      $('ticketCount').textContent = words[CONFIG.ticketsPerGuest] || CONFIG.ticketsPerGuest;
+      $('rulesText').textContent = CONFIG.consent.rules;
+      if (CONFIG.officialRulesUrl) {
+        $('rulesLink').innerHTML = '<a target="_blank" rel="noopener" href="' + esc(CONFIG.officialRulesUrl) + '">Official rules</a>';
+      }
+      $('claimWhere').textContent = CONFIG.claimLocation || 'the prize table';
+      $('ageText').textContent = CONFIG.consent.age;
+      $('ageRow').hidden = !CONFIG.requireAge21;
+      $('emailText').textContent = CONFIG.consent.email;
+      $('smsText').textContent = CONFIG.consent.sms;
+      $('smsRow').hidden = !CONFIG.offerSmsMarketing;
+      $('winnerContact').textContent = CONFIG.smsEnabled ? CONFIG.consent.winnerContact
+        : 'If you win, we will email you about this raffle only, unless you opt in to marketing below.';
+      $('privacy').textContent = 'We use your details to run this raffle and contact winners. Marketing messages are sent only if you opt in, and every message includes an unsubscribe option.' +
+        (CONFIG.privacyContact ? ' Questions or data requests: ' + CONFIG.privacyContact : '');
+      if (!CONFIG.registrationOpen) { $('form').classList.add('hidden'); $('closed').hidden = false; }
+    })();
+
+    // ---------- live ticket status (silent winner alert) ----------
+    var ME = null, seen = {}, pollTimer = null;
+    var STORE = 'raffle_me';
+
+    function saveMe(me) {
+      ME = me;
+      try { localStorage.setItem(STORE, JSON.stringify(me)); } catch (e) {}
+      // Put the guest's private link in the address bar so a bookmark or refresh keeps working.
+      try { google.script.history.push(null, { me: me.g, t: me.t }); } catch (e) {}
+    }
+    function loadMe(cb) {
+      var stored = null;
+      try { stored = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+      if (stored && stored.g && stored.t) return cb(stored);
+      try {
+        google.script.url.getLocation(function (loc) {
+          var p = loc && loc.parameter || {};
+          cb(p.me && p.t ? { g: p.me, t: p.t } : null);
+        });
+      } catch (e) { cb(null); }
+    }
+    function showDone(firstName, tickets) {
+      $('form').classList.add('hidden');
+      $('closed').hidden = true;
+      $('doneTitle').textContent = firstName ? "You're in, " + firstName + '!' : "You're in!";
+      $('ticketList').innerHTML = (tickets || []).map(function (t) { return '<div class="ticket">' + esc(t) + '</div>'; }).join('');
+      $('done').classList.remove('hidden');
+      window.scrollTo(0, 0);
+    }
+    function forgetMe() {
+      ME = null; clearInterval(pollTimer);
+      try { localStorage.removeItem(STORE); } catch (e) {}
+      try { google.script.history.replace(null, {}); } catch (e) {}
+      $('done').classList.add('hidden');
+      if (CONFIG.registrationOpen) $('form').classList.remove('hidden'); else $('closed').hidden = false;
+    }
+    function poll(full) {
+      if (!ME || (document.hidden && !full)) return;
+      call('getMyStatus', ME.g, ME.t, full === true || !ME.tickets).then(function (r) {
+        if (r && r.unknown || r && r.ok === false) return forgetMe();
+        if (!r) return;
+        if (r.tickets) { ME.name = r.firstName; ME.tickets = r.tickets; saveMe(ME); showDone(r.firstName, r.tickets); }
+        renderWins(r);
+      }).catch(function () { /* try again next tick */ });
+    }
+    function renderWins(r) {
+      var labels = { 'Awaiting Claim': 'Come claim it now!', 'Claimed': '✔ Claimed', 'Expired': 'Claim time ended', 'Forfeited': 'Forfeited' };
+      $('myWins').innerHTML = r.wins.map(function (w) {
+        return '<div class="won-row"><b>🏆 ' + esc(w.prize) + '</b><br>Ticket <b>' + esc(w.ticket) + '</b> · ' + esc(labels[w.status] || w.status) +
+          (w.status === 'Awaiting Claim' && w.deadline ? ' (by ' + fmtTime(w.deadline) + ')' : '') + '</div>';
+      }).join('');
+      var fresh = r.wins.filter(function (w) { return w.status === 'Awaiting Claim' && !seen[w.ticket]; })[0];
+      if (fresh) alertWin(fresh, r.claimLocation);
+    }
+    function alertWin(w, where) {
+      seen[w.ticket] = true;
+      $('winPrize').textContent = w.prize;
+      $('winCode').textContent = w.ticket;
+      $('winWhere').textContent = 'Come to ' + where + (w.deadline ? ' by ' + fmtTime(w.deadline) : ' now') + ' to claim it.';
+      var o = $('winOverlay');
+      o.classList.remove('hidden', 'flash'); void o.offsetWidth; o.classList.add('flash');
+      try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 800]); } catch (e) {}
+      var base = document.title, n = 0;
+      var t = setInterval(function () { document.title = (n++ % 2) ? base : '🏆 YOU WON!'; if (n > 20) { clearInterval(t); document.title = base; } }, 700);
+    }
+    $('winOk').onclick = function () { $('winOverlay').classList.add('hidden'); };
+    function startLive(verify) {
+      clearInterval(pollTimer);
+      poll(verify === true);
+      pollTimer = setInterval(poll, 20000);
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+    window.addEventListener('focus', function () { poll(); });
+
+    // Returning guest (rescanned the QR or reopened the page): go straight to their tickets.
+    loadMe(function (me) {
+      if (!me) return;
+      ME = me;
+      if (me.tickets) showDone(me.name, me.tickets);
+      startLive(true); // confirm with the server that this entry belongs to the current event
+    });
+
+    function showErrors(errors) {
+      document.querySelectorAll('.err').forEach(function (el) { el.textContent = errors[el.dataset.for] || ''; });
+      var first = Object.keys(errors)[0];
+      if (first && $(first)) $(first).focus();
+    }
+
+    function clientValidate(v) {
+      var e = {};
+      if (!v.firstName.trim()) e.firstName = 'Please enter your first name.';
+      if (!v.lastName.trim()) e.lastName = 'Please enter your last name.';
+      if (!PHONE_RE.test(v.phone.trim())) e.phone = 'Please enter a valid US mobile number, e.g. (555) 123-4567.';
+      if (!EMAIL_RE.test(v.email.trim())) e.email = 'Please enter a valid email address.';
+      if (!v.rulesAccepted) e.rulesAccepted = 'Please accept the raffle rules to enter.';
+      if (CONFIG.requireAge21 && !v.ageConfirmed) e.ageConfirmed = 'You must be 21 or older to enter.';
+      return e;
+    }
+
+    function message(kind, text) {
+      $('formMsg').innerHTML = text ? '<div class="notice ' + kind + '">' + esc(text) + '</div>' : '';
+    }
+
+    $('form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = {
+        firstName: $('firstName').value, lastName: $('lastName').value,
+        phone: $('phone').value, email: $('email').value,
+        rulesAccepted: $('rulesAccepted').checked, ageConfirmed: $('ageConfirmed').checked,
+        emailConsent: $('emailConsent').checked, smsConsent: $('smsConsent').checked,
+        website: $('website').value, submissionId: submissionId
+      };
+      var errs = clientValidate(v);
+      showErrors(errs);
+      message('', '');
+      if (Object.keys(errs).length) return;
+      var btn = $('submitBtn');
+      busy(btn, true, 'Entering…');
+      call('submitRegistration', v).then(function (r) {
+        busy(btn, false);
+        if (r.ok) {
+          saveMe({ g: r.guestId, t: r.statusToken, name: r.firstName, tickets: r.tickets });
+          showDone(r.firstName, r.tickets);
+          startLive();
+        } else if (r.errors) {
+          showErrors(r.errors);
+        } else if (r.duplicate) {
+          submissionId = newId(); // let a corrected entry (e.g. a typo'd email) be checked fresh
+          message('info', r.message);
+        } else if (r.closed) {
+          $('form').classList.add('hidden'); $('closed').hidden = false;
+        } else {
+          message(r.busy ? 'warn' : 'bad', r.message || 'Something went wrong. Please try again.');
+        }
+      }).catch(function (e) {
+        busy(btn, false);
+        // Same submissionId is reused, so retrying can never create a second entry.
+        message('bad', (e && e.message) || 'Connection problem. Please tap Enter again.');
+      });
+    });
+  </script>
+</body>
+</html>

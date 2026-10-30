@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+  <style>
+    body { background: #0d1b2a; color: #fff; font-size: 2.2vw; min-height: 100vh; }
+    .board { padding: 3vw 4vw; }
+    h1 { font-size: 4.2vw; margin: 0; }
+    .sub { opacity: .8; font-size: 1.8vw; margin-bottom: 2.5vw; }
+    .latest { background: #1b4dd8; border-radius: 1.5vw; padding: 2.4vw; margin-bottom: 2vw; text-align: center; }
+    .latest .label { font-size: 1.8vw; text-transform: uppercase; letter-spacing: .3vw; opacity: .9; }
+    .latest .name { font-size: 6vw; font-weight: 800; line-height: 1.1; margin: .6vw 0; }
+    .latest .prize { font-size: 2.6vw; }
+    .latest .tk { font-family: ui-monospace, Menlo, monospace; font-size: 3vw; font-weight: 800; letter-spacing: .3vw; margin-top: .6vw; }
+    .list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vw; }
+    .item { background: rgba(255,255,255,.08); border-radius: 1vw; padding: 1.2vw 1.6vw; display: flex; justify-content: space-between; gap: 1vw; }
+    .item .n { font-weight: 800; }
+    .item .p { opacity: .85; font-size: 1.6vw; }
+    .item .s { font-size: 1.5vw; white-space: nowrap; }
+    .claimed { color: #7ee2a8; } .waiting { color: #ffd166; }
+    .foot { margin-top: 2.5vw; font-size: 1.8vw; opacity: .9; text-align: center; }
+    .empty { text-align: center; opacity: .7; font-size: 3vw; padding: 6vw 0; }
+    .flash { animation: flash 1.2s ease-in-out 3; }
+    @keyframes flash { 50% { background: #ffd166; color: #0d1b2a; } }
+    @media (max-width: 700px) { body { font-size: 16px; } .list { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <h1 id="title"></h1>
+    <div class="sub" id="sub"></div>
+    <div id="content"><div class="empty">Loading…</div></div>
+    <div class="foot">Winners: come to <span id="where">the prize table</span> with your ticket code to claim. <b>Must be present to win.</b></div>
+  </div>
+  <?!= include('ClientLib') ?>
+  <script>
+    var lastTop = null;
+    function load() {
+      call('getDisplayData').then(function (d) {
+        document.getElementById('where').textContent = d.claimLocation || 'the prize table';
+        document.getElementById('title').textContent = '🏈 ' + d.title + ' Winners';
+        document.getElementById('sub').textContent = d.venue + ' · ' + d.guests + ' guests entered' +
+          (d.registrationOpen ? ' · Scan the QR code to enter, it\'s free!' : '');
+        var c = document.getElementById('content');
+        if (!d.winners.length) { c.innerHTML = '<div class="empty">First winner coming soon. Good luck!</div>'; return; }
+        var top = d.winners[0], rest = d.winners.slice(1);
+        var isNew = lastTop !== null && lastTop !== top.ticket;
+        lastTop = top.ticket;
+        c.innerHTML =
+          '<div class="latest' + (isNew ? ' flash' : '') + '"><div class="label">Latest winner</div>' +
+          '<div class="name">' + esc(top.name) + '</div><div class="prize">wins ' + esc(top.prize) + '</div>' +
+          '<div class="tk">Ticket ' + esc(top.ticket) + '</div>' +
+          (top.status === 'Claimed' ? '<div class="claimed">✔ Claimed</div>' : top.deadline ? '<div>Claim by ' + fmtTime(top.deadline) + '</div>' : '') +
+          '</div><div class="list">' + rest.map(function (w) {
+            return '<div class="item"><div><div class="n">' + esc(w.name) + ' · ' + esc(w.ticket) + '</div><div class="p">' + esc(w.prize) + '</div></div>' +
+              '<div class="s ' + (w.status === 'Claimed' ? 'claimed">✔ Claimed' : 'waiting">Come claim!') + '</div></div>';
+          }).join('') + '</div>';
+      }).catch(function () { /* keep showing the last board; retry next tick */ });
+    }
+    load();
+    setInterval(load, 10000);
+  </script>
+</body>
+</html>
