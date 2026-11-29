@@ -15,7 +15,7 @@ in February works.
    - Add a script file (**+ → Script**) for each of: `Admin`, `Auth`, `Config`, `Core`, `Db`, `Draws`,
      `Notify`, `Privacy`, `Registration`, `Status`, and paste the matching `.gs` file. The editor adds `.gs` itself.
    - Add an HTML file (**+ → HTML**) for each of: `Admin`, `ClientLib`, `Display`, `Message`,
-     `Register`, `Styles`, and paste the matching `.html` file.
+     `QrLib`, `Register`, `Styles`, and paste the matching `.html` file.
    - Click 💾 **Save**.
 
    *Alternative for developers:* `npm i -g @google/clasp`, `clasp login`,
@@ -37,7 +37,7 @@ in February works.
 4. Back in the sheet, **Raffle → Show links** lists:
    - Guest registration: `…/exec`
    - Staff dashboard: `…/exec?view=staff` (bookmark it on the staff tablet or phone)
-   - TV winner board: `…/exec?view=display` (open full-screen on the bar TV)
+   - TV winner board: `…/exec?view=display` (for the bar TV; see `TV_SETUP.md`)
 
 > **Updating code later without changing the QR code:** Deploy → **Manage deployments** → ✏ Edit →
 > Version: **New version** → Deploy. Don't use "New deployment" again; that creates a new URL.

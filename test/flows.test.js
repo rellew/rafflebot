@@ -494,6 +494,7 @@ test('TV display shows only first name + last initial, never contact details', (
   drawOne(env, token);
   const d = env.run('getDisplayData');
   assert.equal(d.winners[0].name, 'Bethany P.');
+  assert.match(d.registerUrl, /\/exec$/, 'TV gets the QR target while registration is open');
   const s = JSON.stringify(d);
   for (const leak of ['Pennewell', 'bp@example', '9613', 'G-']) assert.ok(!s.includes(leak), leak);
 });
@@ -586,6 +587,9 @@ test('doGet routes to each page', () => {
   assert.equal(env.run('doGet', { parameter: {} }).file, 'Register');
   assert.equal(env.run('doGet', { parameter: { view: 'staff' } }).file, 'Admin');
   assert.equal(env.run('doGet', { parameter: { view: 'display' } }).file, 'Display');
+  assert.equal(env.run('doGet', { parameter: { view: 'display' } }).frame, 'ALLOWALL', 'TV board embeddable by tv.html');
+  assert.equal(env.run('doGet', { parameter: { view: 'staff' } }).frame, 'DEFAULT', 'staff page must never be embeddable');
+  assert.equal(env.run('doGet', { parameter: {} }).frame, 'DEFAULT', 'registration page must never be embeddable');
   const reg = env.run('doGet', {});
   assert.ok(!reg.vars.config.includes('<'), 'config JSON must be safe inside <script>');
 });
@@ -660,4 +664,29 @@ test('live ticket status: signed access, shows wins, cache refreshes, unknown af
   env.newExecution();
   env.ctx.withLock_(1000, () => env.ctx.archiveEvent_('2027-01-01'));
   assert.equal(env.run('getMyStatus', reg.guestId, reg.statusToken, true).unknown, true);
+});
+
+test('staff can switch the TV screen; TV data carries mode, message and prize stock', () => {
+  const env = setup({ notifyEmail: false });
+  register(env);
+  const token = login(env);
+  addPrize(env, token, 'Hat', 2);
+  assert.equal(env.run('getDisplayData').tvMode, 'winners');
+  assert.equal(env.run('adminSetTv', 'bogus-token-000000000000', 'enter').auth, true, 'needs staff login');
+  assert.equal(env.run('adminSetTv', token, 'disco').ok, false, 'invalid screen rejected');
+  let r = env.run('adminSetTv', token, 'message', 'Halftime drawing at 8:15!');
+  assert.ok(r.ok);
+  let d = env.run('getDisplayData');
+  assert.equal(d.tvMode, 'message');
+  assert.equal(d.tvMessage, 'Halftime drawing at 8:15!');
+  r = env.run('adminSetTv', token, 'rotate');
+  d = env.run('getDisplayData');
+  assert.equal(d.tvMode, 'rotate');
+  assert.equal(d.tvMessage, 'Halftime drawing at 8:15!', 'message kept when switching screens');
+  assert.deepEqual(d.prizes, [{ name: 'Hat', sponsor: 'Distributor', remaining: 2 }]);
+  drawOne(env, token, { prizeId: env.table('Prizes')[0].PrizeId });
+  assert.equal(env.run('getDisplayData').prizes[0].remaining, 1);
+  assert.equal(env.run('adminSaveSettings', token, { raffleTitle: 'Big Game Giveaway' }).settings.tvMode, 'rotate',
+    'saving the Settings form does not reset the TV screen');
+  assert.ok(env.table('AuditLog').some((a) => a.Action === 'tv'));
 });

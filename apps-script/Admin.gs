@@ -259,6 +259,18 @@ function adminSaveSettings(token, patch) {
   });
 }
 
+/** Switches what the bar TV shows. Separate from Settings so it's one tap. */
+function adminSetTv(token, mode, message) {
+  return api_(token, function (actor) {
+    var patch = { tvMode: mode };
+    if (message !== undefined && message !== null) patch.tvMessage = message;
+    var s;
+    try { s = saveSettings_(patch); } catch (e) { throw userError_(e.message); }
+    withLock_(10000, function () { audit_(actor, 'tv', { mode: s.tvMode, message: s.tvMessage }); });
+    return { tvMode: s.tvMode, tvMessage: s.tvMessage };
+  });
+}
+
 /** URLs for the QR code / TV display. */
 function adminLinks(token) {
   return api_(token, function () {

@@ -43,6 +43,8 @@ horizontal scrolling on phones, or personal data on the TV. Screenshots go to `o
 | 8 | Draw again on two devices at the same moment | Two different winners, inventory 0, a third draw is refused |
 | 8b | Leave phone A's confirmation screen open, then draw until A wins | Phone A turns gold with "YOU WON" within ~20 s (vibrates on Android) |
 | 8c | Close the browser on phone A, then rescan the QR | Goes straight to A's tickets and win, not the form |
+| 8d | Dashboard → TV: tap each screen, then type a message | TV switches within ~5 s; a new draw takes over the TV for 10 s whatever it shows |
+| 8e | Scan the QR **on the TV** from the far end of the bar | Opens registration |
 | 9 | Search the winner by ticket code → Claim → Claim again | Second claim refused |
 | 10 | Settings: claim window 1 min → draw → wait | Status becomes Expired → Redraw picks someone else |
 | 11 | Turn Wi-Fi off on the tablet → Draw | Friendly connection error; Winners tab shows the truth after reconnect |

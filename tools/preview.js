@@ -50,7 +50,7 @@ function renderTemplate(env, file, vars) {
   const errors = [];
   async function open(view, viewport) {
     const page = await browser.newPage({ viewport });
-    page.on('console', (m) => { if (m.type() === 'error' && !/qrcode|cdnjs|ERR_|Failed to load resource/.test(m.text())) errors.push(view + ': ' + m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text())) errors.push(view + ': ' + m.text()); });
     page.on('pageerror', (e) => errors.push(view + ': ' + e.message));
     await page.exposeFunction('__gs', (name, argsJson) => {
       try {
@@ -150,8 +150,70 @@ function renderTemplate(env, file, vars) {
   const tv = await open('display', { width: 1920, height: 1080 });
   await tv.waitForSelector('.latest');
   await tv.screenshot({ path: path.join(OUT, '11-tv-display.png') });
-  const tvText = await tv.textContent('body');
+  const tvText = await tv.evaluate(() => document.body.innerText); // visible text only, not script source
   if (/@|Hoover|Guest\b(?! )/.test(tvText.replace(/Guest\s/g, ''))) errors.push('display leaks personal data');
+
+  // TV screens, switched from the dashboard's TV tab
+  if (!(await tv.evaluate(() => !!document.querySelector('#qr svg')))) errors.push('QR code missing on TV page');
+  await admin.setViewportSize({ width: 1024, height: 900 });
+  await admin.click('[data-tab=tv]');
+  await admin.click('[data-tv=prizes]');
+  await admin.waitForSelector('.tv-btn.on[data-tv=prizes]');
+  await admin.screenshot({ path: path.join(OUT, '14-admin-tv-tab.png'), fullPage: true });
+  await tv.evaluate(() => load());
+  await tv.waitForFunction(() => document.body.dataset.mode === 'prizes');
+  await tv.screenshot({ path: path.join(OUT, '15-tv-prizes.png') });
+  await admin.click('[data-tv=enter]');
+  await admin.waitForSelector('.tv-btn.on[data-tv=enter]');
+  await tv.evaluate(() => load());
+  await tv.waitForFunction(() => document.body.dataset.mode === 'enter');
+  await tv.screenshot({ path: path.join(OUT, '16-tv-enter.png') });
+  await admin.fill('#tvMsg', 'Halftime drawing at 8:15!');
+  await admin.click('#tvMsgBtn');
+  await admin.waitForFunction(() => document.querySelector('#tvMsgStatus').textContent.includes('showing'));
+  await tv.evaluate(() => load());
+  await tv.waitForFunction(() => document.body.dataset.mode === 'message');
+  await tv.screenshot({ path: path.join(OUT, '17-tv-message.png') });
+  // A new winner takes over the TV whatever it is showing.
+  await admin.click('[data-tab=draw]');
+  await admin.click('#drawBtn');
+  await admin.waitForSelector('.winner-card');
+  await tv.evaluate(() => load());
+  await tv.waitForSelector('#takeover:not(.hidden)', { timeout: 10000 });
+  await tv.waitForTimeout(700);
+  await tv.screenshot({ path: path.join(OUT, '18-tv-takeover.png') });
+  const toText = await tv.textContent('#takeover');
+  if (/@|\d{3}-\d{4}/.test(toText)) errors.push('takeover leaks contact details');
+  await admin.click('[data-tab=tv]');
+  await admin.click('[data-tv=winners]');
+  await admin.waitForSelector('.tv-btn.on[data-tv=winners]');
+  await tv.evaluate(() => { document.getElementById('takeover').classList.add('hidden'); load(); });
+  await tv.waitForFunction(() => document.body.dataset.mode === 'winners');
+  await tv.waitForTimeout(500);
+  await tv.screenshot({ path: path.join(OUT, '19-tv-winners.png') });
+
+  // Laptop launcher (tv/tv.html) embedding the board
+  const launcher = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  launcher.on('pageerror', (e) => { if (!/__gs/.test(e.message)) errors.push('tv.html: ' + e.message); });
+  await launcher.route('https://script.google.com/**', (route) => {
+    env.newExecution();
+    const pg = env.ctx.doGet({ parameter: { view: 'display' } });
+    // The fake backend bridge can't cross from file:// into this frame, so this step only checks that the
+    // launcher builds the right link and embeds the board; the board's data flow is covered above.
+    const html = renderTemplate(env, pg.file, pg.vars);
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
+  });
+  await launcher.goto('file://' + path.join(__dirname, '..', 'tv', 'tv.html'));
+  await launcher.fill('#url', 'not a link');
+  await launcher.click('#go');
+  if (!(await launcher.textContent('#err'))) errors.push('launcher accepted a bad link');
+  await launcher.fill('#url', 'https://script.google.com/macros/s/AKfyTEST123/exec');
+  await launcher.click('#go');
+  const frame = await (await launcher.waitForSelector('#tv')).contentFrame();
+  await frame.waitForSelector('.board', { state: 'attached', timeout: 15000 });
+  const src = await launcher.$eval('#tv', (f) => f.src);
+  if (!src.endsWith('/exec?view=display')) errors.push('launcher built wrong URL: ' + src);
+  await launcher.screenshot({ path: path.join(OUT, '20-tv-launcher.png') });
 
   // Silent winner alert on the guest's own screen
   const me = await reg.evaluate(() => ME && ME.g);

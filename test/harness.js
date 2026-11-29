@@ -217,10 +217,12 @@ function createEnv(opts = {}) {
     },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }) },
     HtmlService: {
+      XFrameOptionsMode: { ALLOWALL: 'ALLOWALL', DEFAULT: 'DEFAULT' },
       createTemplateFromFile: (name) => {
         const t = {
           evaluate: () => {
-            const out = { file: name, vars: { ...t }, title: '', setTitle(x) { this.title = x; return this; }, addMetaTag() { return this; } };
+            const out = { file: name, vars: { ...t }, title: '', frame: 'DEFAULT', setTitle(x) { this.title = x; return this; }, addMetaTag() { return this; },
+              setXFrameOptionsMode(m) { this.frame = m; return this; } };
             return out;
           }
         };

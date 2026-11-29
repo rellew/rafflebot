@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raffle TV</title>
+<!--
+  Raffle TV launcher. Save this file on the laptop that drives the bar TV and
+  double-click it. It shows the winner board full-screen WITHOUT the gray
+  "created by a Google Apps Script user" banner, keeps the screen awake where
+  the browser allows, hides the mouse pointer, and reloads itself if the
+  Wi-Fi drops. See docs/TV_SETUP.md.
+-->
+<style>
+  :root { --bg: #0d1b2a; --ink: #ffffff; --muted: #b9c4d6; --brand: #1b4dd8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  #setup { max-width: 640px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font-size: 28px; margin: 0 0 8px; }
+  p, li { color: var(--muted); line-height: 1.5; }
+  label { display: block; font-weight: 700; margin: 20px 0 6px; }
+  input { width: 100%; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid #44526b; background: #12243a; color: var(--ink); }
+  button { margin-top: 16px; font-size: 20px; font-weight: 800; padding: 16px 28px; border: 0; border-radius: 12px;
+    background: var(--brand); color: #fff; cursor: pointer; }
+  .err { color: #ff8a80; margin-top: 8px; min-height: 1.2em; }
+  #tv { position: fixed; inset: 0; border: 0; width: 100%; height: 100%; display: none; background: var(--bg); }
+  body.live { cursor: none; overflow: hidden; }
+  body.live #setup { display: none; }
+  body.live #tv { display: block; }
+  #hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff;
+    padding: 10px 16px; border-radius: 999px; font-size: 15px; display: none; z-index: 2; }
+</style>
+</head>
+<body>
+  <div id="setup">
+    <h1>🏈 Raffle TV</h1>
+    <p>Paste the <b>TV winner display</b> link once (Google Sheet → Raffle → Show links). This launcher remembers it.</p>
+    <label for="url">TV display link</label>
+    <input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec?view=display" autocomplete="off" spellcheck="false">
+    <div class="err" id="err"></div>
+    <button id="go">Start TV (full screen)</button>
+    <ul>
+      <li>TV connected as a <b>second monitor</b> (Extend)? In Chrome or Edge, allow "manage windows" when asked, then press <b>F</b>: the board goes full screen on the TV and your laptop screen stays free for the staff dashboard.</li>
+      <li>Other browsers: drag this window onto the TV, then press <b>F</b>.</li>
+      <li>Press <b>Esc</b> to leave full screen. Press <b>F</b> to go full screen again.</li>
+    </ul>
+  </div>
+  <iframe id="tv" title="Raffle winners" allow="screen-wake-lock; fullscreen"></iframe>
+  <div id="hint">Press F for full screen</div>
+
+<script>
+  var KEY = 'raffle_tv_url';
+  var $ = function (id) { return document.getElementById(id); };
+  var startedAt = 0, wakeLock = null;
+
+  function saved() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function save(u) { try { localStorage.setItem(KEY, u); } catch (e) {} }
+
+  function normalize(u) {
+    u = (u || '').trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/.test(u)) return null;
+    u = u.replace(/[?#].*$/, '');
+    return u + '?view=display';
+  }
+
+  // Full screen on the TV. With the TV as a second monitor, Chrome/Edge can put the board straight onto it
+  // (Window Management permission: the browser asks once). Otherwise it goes full screen where the window is.
+  var tvScreen = null;
+  function fullscreen() {
+    var el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return Promise.resolve();
+    return el.requestFullscreen(tvScreen ? { screen: tvScreen } : undefined).catch(function () {
+      return el.requestFullscreen().catch(function () {});
+    });
+  }
+  function findTvScreen() {
+    if (!('getScreenDetails' in window)) return Promise.resolve(null);
+    return window.getScreenDetails().then(function (d) {
+      var others = d.screens.filter(function (s) { return s !== d.currentScreen; });
+      // Prefer a screen that isn't the laptop's built-in one; otherwise any other screen.
+      return others.filter(function (s) { return !s.isInternal; })[0] || others[0] || null;
+    }).catch(function () { return null; });
+  }
+
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && document.visibilityState === 'visible') {
+        navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function start(url) {
+    $('tv').src = url;
+    document.body.classList.add('live');
+    startedAt = Date.now();
+    keepAwake();
+  }
+
+  $('url').value = saved();
+  $('go').onclick = function () {
+    var url = normalize($('url').value);
+    if (!url) { $('err').textContent = 'That doesn\'t look like the Apps Script link. It should start with https://script.google.com/macros/s/ and contain /exec.'; return; }
+    save($('url').value.trim());
+    start(url);
+    if (tvScreen) { fullscreen(); return; }
+    fullscreen(); // keep the tap's permission for full screen
+    findTvScreen().then(function (s) {
+      if (!s) return;
+      tvScreen = s;
+      // Moving to another screen needs a fresh tap after the permission prompt.
+      if (document.exitFullscreen && document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      $('hint').textContent = 'TV screen found. Press F to show the board on the TV';
+      $('hint').style.display = 'block';
+    });
+  };
+  // Keys pressed while the board has focus arrive from the board page as a message (Display.html).
+  window.addEventListener('message', function (e) {
+    if (e.data === 'raffle-tv-fullscreen' && document.body.classList.contains('live')) fullscreen();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'f' || e.key === 'F') && document.body.classList.contains('live')) fullscreen();
+  });
+  document.addEventListener('fullscreenchange', function () {
+    if (document.fullscreenElement) { $('hint').style.display = 'none'; return; }
+    if (document.body.classList.contains('live')) {
+      if (!tvScreen) $('hint').textContent = 'Press F for full screen';
+      $('hint').style.display = 'block';
+    }
+  });
+  document.addEventListener('visibilitychange', keepAwake);
+
+  // If the Wi-Fi comes back, reload the board right away; also refresh every 4 hours.
+  function reloadBoard() { if ($('tv').src) { $('tv').src = $('tv').src; startedAt = Date.now(); } }
+  window.addEventListener('online', reloadBoard);
+  setInterval(function () { if (startedAt && Date.now() - startedAt > 4 * 3600000) reloadBoard(); }, 60000);
+</script>
+</body>
+</html>

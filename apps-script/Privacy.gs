@@ -18,6 +18,13 @@ function getDisplayData() {
     venue: settings.venueName,
     registrationOpen: settings.registrationOpen,
     claimLocation: settings.claimLocation,
+    ticketsPerGuest: settings.ticketsPerGuest,
+    registerUrl: settings.registrationOpen ? ScriptApp.getService().getUrl() : '',
+    tvMode: settings.tvMode,
+    tvMessage: settings.tvMessage,
+    prizes: readTable_('Prizes').filter(function (p) { return isTruthy(p.Active); }).map(function (p) {
+      return { name: p.Name, sponsor: p.Sponsor, remaining: prizeRemaining(p, draws, nowMs) };
+    }),
     guests: readTable_('Guests').length,
     winners: recent.map(function (d) {
       var g = guestsById[d.GuestId] || {};

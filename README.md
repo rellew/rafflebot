@@ -23,13 +23,14 @@ consent-filtered export, post-event data purge, and "start new event" without ch
 ## Docs
 - [Deployment](docs/DEPLOYMENT.md): set it up in about 20 minutes
 - [Staff guide](docs/STAFF_GUIDE.md): one-page cheat sheet for the prize table
+- [Bar TV setup](docs/TV_SETUP.md): laptop + wireless HDMI, TV screens, launcher
 - [Launch checklist](docs/LAUNCH_CHECKLIST.md): sweepstakes, alcohol and messaging items to confirm
 - [Test plan](docs/TEST_PLAN.md): automated tests, browser walkthrough, rehearsal, live load test
 - [Review of the February system](docs/LEGACY_REVIEW.md)
 
 ## Development
 ```
-npm test                       # 55 tests against an in-memory fake of Google's services
+npm test                       # 56 tests against an in-memory fake of Google's services
 node tools/preview.js out/     # real pages in headless Chromium + screenshots
 npm run loadtest -- <url> 20   # live concurrency test against a TEST deployment
 ```

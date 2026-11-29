@@ -22,6 +22,8 @@ var CONSENT_TEXT = {
     'apply. Reply STOP to opt out, HELP for help.'
 };
 
+var TV_MODES = ['winners', 'enter', 'prizes', 'message', 'rotate'];
+
 var DEFAULT_SETTINGS = {
   venueName: 'Skye Bar',
   raffleTitle: 'Super Bowl Swag Raffle',
@@ -36,6 +38,8 @@ var DEFAULT_SETTINGS = {
   offerSmsMarketing: false,       // shows the separate SMS marketing checkbox
   displayCount: 8,                // winners shown on the TV display
   claimLocation: 'the prize table', // where winners go: "Come to ___ to claim your prize"
+  tvMode: 'winners',              // TV screen: winners | enter | prizes | message | rotate
+  tvMessage: '',                  // text for the TV's message screen
   rounds: ['Pregame', '1st Quarter', '2nd Quarter', 'Halftime', '3rd Quarter', '4th Quarter', 'Postgame'],
   privacyContact: '',             // e.g. an email address for privacy requests
   officialRulesUrl: ''            // link to the official rules (recommended)
@@ -46,7 +50,8 @@ var SETTING_TYPES = {
   ticketsPerGuest: 'int', registrationOpen: 'bool', winMode: 'mode',
   claimMinutes: 'int', notifyEmail: 'bool', notifySms: 'bool',
   requireAge21: 'bool', offerSmsMarketing: 'bool', displayCount: 'int',
-  rounds: 'list', privacyContact: 'string', officialRulesUrl: 'url', claimLocation: 'string'
+  rounds: 'list', privacyContact: 'string', officialRulesUrl: 'url', claimLocation: 'string',
+  tvMode: 'tvmode', tvMessage: 'string'
 };
 
 function getSettings_() {
@@ -84,6 +89,9 @@ function coerceSetting_(key, type, v) {
       if (key === 'ticketsPerGuest' && (n < 1 || n > 20)) throw new Error('Tickets per guest must be 1–20');
       if (key === 'displayCount' && (n < 1 || n > 30)) throw new Error('Display count must be 1–30');
       return n;
+    case 'tvmode':
+      if (TV_MODES.indexOf(v) < 0) throw new Error('Invalid TV screen');
+      return v;
     case 'mode':
       if (v !== WIN_MODE.PER_PERSON && v !== WIN_MODE.PER_TICKET) throw new Error('Invalid win mode');
       return v;

@@ -15,7 +15,10 @@ function doGet(e) {
   if (view === 'staff') {
     page = render_('Admin', { title: 'Raffle Staff' });
   } else if (view === 'display') {
-    page = render_('Display', { title: settings.raffleTitle });
+    // The read-only TV board may be embedded by tv/tv.html (no Apps Script banner on the TV).
+    // Never allow this for the staff or registration pages.
+    page = render_('Display', { title: settings.raffleTitle })
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   } else if (view === 'unsubscribe') {
     var r;
     try { r = processUnsubscribe_(p.g, p.t); } catch (err) { r = { ok: false, message: 'Please try again in a moment.' }; }
@@ -41,7 +44,7 @@ function safeJson_(obj) {
 
 /** Used by templates: <?!= include('Styles') ?> */
 function include(name) {
-  if (['Styles', 'ClientLib'].indexOf(name) < 0) throw new Error('include: not allowed');
+  if (['Styles', 'ClientLib', 'QrLib'].indexOf(name) < 0) throw new Error('include: not allowed');
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 

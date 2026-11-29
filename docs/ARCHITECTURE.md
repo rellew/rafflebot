@@ -34,7 +34,7 @@ single bar: February peaked at about 9 sign-ups per minute with about 104 guests
 | Sessions, idempotency | `CacheService` | Free | 6-hour max TTL, enough for one game |
 | Winner email | `MailApp` (Gmail) | Free | **100 emails/day on a personal Gmail account**, 1,500/day on Google Workspace. Only winners are emailed, never every registrant. **February had 88 winners, close to the personal-account cap**, so keep resends and tests low, or use a Workspace account |
 | Winner SMS (optional) | Twilio via `UrlFetchApp` | Paid (see below) | Needs A2P 10DLC or toll-free verification before US carriers will deliver |
-| QR code | Generated in the dashboard (qrcodejs from cdnjs) | Free | URL stays the same across redeploys |
+| QR code | Bundled generator (`QrLib.html`, MIT), no CDN needed | Free | URL stays the same across redeploys |
 
 ### SMS cost reality
 Automated SMS is not free. Carrier email-to-text gateways are unreliable and are being shut

@@ -23,8 +23,15 @@
     .countdown.late { color: var(--bad); font-weight: 700; }
     .qr-sheet { text-align: center; }
     .qr-sheet #qr { display: inline-block; padding: 14px; background: #fff; }
+    .qr-sheet #qr svg { width: 300px; height: 300px; display: block; }
     .qr-sheet h2 { font-size: 30px; }
     .scroll { overflow-x: auto; }
+    .tv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
+    .tv-btn { text-align: left; border: 3px solid var(--line); background: #fff; border-radius: 14px; padding: 14px; cursor: pointer; color: var(--ink); min-height: 96px; }
+    .tv-btn b { display: block; font-size: 18px; margin-bottom: 4px; }
+    .tv-btn span { color: var(--muted); font-size: 14px; }
+    .tv-btn.on { border-color: var(--brand); background: #eef2ff; }
+    .tv-btn:disabled { opacity: .6; }
     @media print {
       header, nav, .noprint { display: none !important; }
       body { background: #fff; }
@@ -70,6 +77,7 @@
       <button data-tab="prizes">Prizes</button>
       <button data-tab="dupes">Duplicates</button>
       <button data-tab="settings">Settings</button>
+      <button data-tab="tv">📺 TV</button>
       <button data-tab="qr">QR &amp; Links</button>
     </nav>
     <div class="wrap">
@@ -207,6 +215,36 @@
       </section>
 
       <!-- QR -->
+      <section data-panel="tv" class="hidden">
+        <div class="card">
+          <h2>What's on the bar TV</h2>
+          <p class="muted">Tap a screen; the TV switches within about 5 seconds. A new winner always takes over the TV for 10 seconds, whatever is showing.</p>
+          <div class="tv-grid">
+            <button class="tv-btn" data-tv="winners"><b>🏆 Winners</b><span>Latest winner, countdowns and the QR code</span></button>
+            <button class="tv-btn" data-tv="enter"><b>📱 Scan to enter</b><span>Giant QR code, for slow moments</span></button>
+            <button class="tv-btn" data-tv="prizes"><b>🎁 Prizes</b><span>What's up for grabs and how many are left</span></button>
+            <button class="tv-btn" data-tv="rotate"><b>🔄 Rotate</b><span>Cycles Winners → Scan to enter → Prizes every 15 s</span></button>
+          </div>
+          <label for="tvMsg">Message screen</label>
+          <div class="row">
+            <input class="grow" type="text" id="tvMsg" maxlength="120" placeholder="e.g. Halftime drawing at 8:15!">
+            <button class="btn" data-tv="message" id="tvMsgBtn">Show message</button>
+          </div>
+          <div id="tvMsgStatus" class="muted" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h3>Put the board on the TV</h3>
+          <p>With the TV as a <b>second monitor</b> (set to <b>Extend</b>, not Mirror):</p>
+          <button class="btn secondary" id="tvOpenBtn">Open TV window</button>
+          <ol class="muted">
+            <li>Drag the new window onto the TV and press <b>F11</b> (Windows) or <b>Ctrl+Cmd+F</b> (Mac) for full screen.</li>
+            <li>Keep this dashboard on the laptop screen. Switch the TV from here.</li>
+            <li>For the cleanest look (no Google banner), use the <b>tv.html</b> launcher instead. See docs/TV_SETUP.md.</li>
+          </ol>
+          <p class="muted"><b>Never mirror</b> the laptop to the TV while this dashboard is open: it shows guests' phone numbers and emails.</p>
+        </div>
+      </section>
+
       <section data-panel="qr" class="hidden">
         <div class="card qr-sheet">
           <h2 id="qrTitle"></h2>
@@ -222,14 +260,14 @@
           <p><b>TV winner display:</b><br><a id="lnkDisp" target="_blank"></a></p>
           <p><b>Staff dashboard:</b><br><a id="lnkAdmin" target="_blank"></a></p>
           <p class="muted">The QR code points to the deployment URL, which stays the same when you update the deployment (Deploy → Manage deployments → Edit → New version).
-            If the QR code doesn't appear, generate one for the registration link with any QR tool.</p>
+</p>
         </div>
       </section>
     </div>
   </div>
 
   <?!= include('ClientLib') ?>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <?!= include('QrLib') ?>
   <script>
     var $ = function (id) { return document.getElementById(id); };
     var S = { token: null, name: '', data: null, tab: 'draw' };
@@ -277,7 +315,8 @@
       document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
       document.querySelectorAll('[data-panel]').forEach(function (p) { p.classList.toggle('hidden', p.dataset.panel !== t); });
       if (t === 'dupes') loadDupes();
-      if (t === 'qr') loadLinks();
+      if (t === 'qr' || t === 'tv') loadLinks();
+      if (t === 'tv') renderTv();
       if (t === 'settings') fillSettings();
     }
 
@@ -330,6 +369,7 @@
       if (rcur) rs.value = rcur;
 
       renderWinners(); renderPrizes();
+      if (S.tab === 'tv') renderTv();
       if (initial && S.tab === 'settings') fillSettings();
     }
     $('prizeSel').onchange = function () {
@@ -584,17 +624,46 @@
 
     // ---------- QR ----------
     var qrDone = false;
+    // ---------- TV ----------
+    function renderTv() {
+      if (!S.data) return;
+      var s = S.data.settings;
+      document.querySelectorAll('.tv-btn').forEach(function (b) { b.classList.toggle('on', b.dataset.tv === s.tvMode); });
+      $('tvMsgBtn').classList.toggle('ok', s.tvMode === 'message');
+      if (document.activeElement !== $('tvMsg')) $('tvMsg').value = s.tvMessage || '';
+      $('tvMsgStatus').textContent = s.tvMode === 'message' ? 'TV is showing your message.' : '';
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tv]'); if (!b) return;
+      var mode = b.dataset.tv, msg = mode === 'message' ? $('tvMsg').value.trim() : undefined;
+      if (mode === 'message' && !msg) { $('tvMsg').focus(); $('tvMsgStatus').textContent = 'Type a message first.'; return; }
+      document.querySelectorAll('[data-tv]').forEach(function (x) { x.disabled = true; });
+      api('adminSetTv', mode, msg).then(function (r) {
+        document.querySelectorAll('[data-tv]').forEach(function (x) { x.disabled = false; });
+        if (!r.ok) return flash($('globalMsg'), 'bad', r.error);
+        S.data.settings.tvMode = r.tvMode; S.data.settings.tvMessage = r.tvMessage;
+        renderTv();
+      }).catch(function (err) {
+        document.querySelectorAll('[data-tv]').forEach(function (x) { x.disabled = false; });
+        flash($('globalMsg'), 'bad', err.message);
+      });
+    });
+    $('tvOpenBtn').onclick = function () {
+      // Opened synchronously from the tap so the browser doesn't block it as a pop-up.
+      if (!S.links) return flash($('globalMsg'), 'warn', 'Loading the TV link… tap again in a second.');
+      var w = window.open(S.links.displayUrl, 'raffleTV', 'popup,width=1280,height=720');
+      if (!w) flash($('globalMsg'), 'warn', 'Your browser blocked the window. Allow pop-ups, or open this link on the TV: ' + S.links.displayUrl);
+    };
+
     function loadLinks() {
       api('adminLinks').then(function (r) {
         if (!r.ok) return;
+        S.links = r;
         [['lnkReg', r.registerUrl], ['lnkDisp', r.displayUrl], ['lnkAdmin', r.adminUrl]].forEach(function (x) { $(x[0]).href = x[1]; $(x[0]).textContent = x[1]; });
         var s = S.data.settings;
         $('qrTitle').textContent = s.raffleTitle; $('qrTickets').textContent = s.ticketsPerGuest;
         $('qrVenue').textContent = s.venueName;
-        if (!qrDone && window.QRCode) {
-          new QRCode($('qr'), { text: r.registerUrl, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M });
-          qrDone = true;
-        }
+        if (!qrDone) { renderQr($('qr'), r.registerUrl); qrDone = true; }
       });
     }
 

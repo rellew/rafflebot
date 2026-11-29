@@ -28,6 +28,11 @@ the TV, and they get an email.
 - They show up a little late and you want to be nice: **Claim** still works. It asks you to confirm
   the late claim, unless the prize was already redrawn.
 
+## The bar TV
+- **📺 TV** tab: tap **Winners**, **Scan to enter**, **Prizes** or **Rotate**, or type a **message** and tap
+  **Show message**. The TV switches within about 5 seconds.
+- New winners take over the TV automatically for 10 seconds. You don't need to switch to Winners first.
+
 ## Other buttons
 - **Winners** tab: everything drawn tonight, newest first; the badge shows how many are waiting.
 - **Duplicates** tab: people who tried to enter twice (rejected automatically) and same-name entries
