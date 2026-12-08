@@ -11,11 +11,16 @@ in February works.
    - Click the ⚙ **Project Settings** gear → tick **Show "appsscript.json" manifest file**.
    - Open `appsscript.json` and replace its contents with `apps-script/appsscript.json` from this repo.
      The time zone is `America/New_York`; change it if the bar isn't on Eastern time.
-   - Delete the default `Code.gs` contents and paste `apps-script/Code.gs`.
-   - Add a script file (**+ → Script**) for each of: `Admin`, `Auth`, `Config`, `Core`, `Db`, `Draws`,
-     `Notify`, `Privacy`, `Registration`, `Status`, and paste the matching `.gs` file. The editor adds `.gs` itself.
-   - Add an HTML file (**+ → HTML**) for each of: `Admin`, `ClientLib`, `Display`, `Message`,
-     `QrLib`, `Register`, `Styles`, and paste the matching `.html` file.
+   - **Quick way (9 pastes):** use the files in `dist/` (also in Google Drive under
+     *Skye Bar Raffle → Code to paste*). Replace the default `Code.gs` contents with all of
+     `dist/Raffle.gs`, which combines every server file. Then add an HTML file (**+ → HTML**) for each
+     of `Admin`, `ClientLib`, `Display`, `Message`, `QrLib`, `Register`, `Styles` and paste the matching
+     `.html` file. The editor adds `.html` itself, so type the name without it.
+   - *Or, file by file:* paste `apps-script/Code.gs` into `Code.gs`, add a script file (**+ → Script**)
+     for each of `Admin`, `Auth`, `Config`, `Core`, `Db`, `Draws`, `Notify`, `Privacy`, `Registration`,
+     `Status`, and add the same HTML files as above. Don't mix the two ways: `Raffle.gs` already
+     contains everything, and duplicates would clash.
+   - After changing anything in `apps-script/`, run `node tools/bundle.js` to rebuild `dist/`.
    - Click 💾 **Save**.
 
    *Alternative for developers:* `npm i -g @google/clasp`, `clasp login`,

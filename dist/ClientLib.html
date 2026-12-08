@@ -1,0 +1,34 @@
+<script>
+  /** Shared browser helpers. */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  /** Promise wrapper around google.script.run with a timeout. */
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('The connection timed out. Please try again.')); } }, 45000);
+      var runner = google.script.run
+        .withSuccessHandler(function (r) { if (!done) { done = true; clearTimeout(timer); resolve(r); } })
+        .withFailureHandler(function (e) { if (!done) { done = true; clearTimeout(timer); reject(e instanceof Error ? e : new Error(String(e && e.message || e))); } });
+      runner[fn].apply(runner, args);
+    });
+  }
+  function fmtTime(ms) {
+    if (!ms) return '';
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> ' + esc(label || 'Working…'); }
+    else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
+  }
+</script>

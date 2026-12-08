@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+  <style>
+    /* Sized in vw so it fills any TV. Generous padding keeps text clear of TVs that crop the edges. */
+    html, body { background: var(--bg); }
+    body { color: var(--bg-ink); font-size: 2.2vw; min-height: 100vh; overflow: hidden; cursor: none; }
+    .wrap-tv { display: flex; gap: 2.5vw; padding: 3vw 4vw 2vw; min-height: 100vh; }
+    .board { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    h1 { font-size: 3.4vw; margin: 0; text-transform: uppercase; }
+    .sub { opacity: .8; font-size: 1.7vw; margin-bottom: 2vw; }
+    .latest { background: var(--brand); color: var(--brand-ink); border-radius: 1.5vw; padding: 2.2vw; margin-bottom: 1.6vw; text-align: center; }
+    .latest .label { font-size: 1.7vw; text-transform: uppercase; letter-spacing: .3vw; opacity: .9; }
+    .latest .name { font-family: var(--display); font-size: 6vw; font-weight: 700; line-height: 1.1; margin: .5vw 0; }
+    .latest .prize { font-size: 2.5vw; }
+    .tk { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; letter-spacing: .25vw; white-space: nowrap; }
+    .latest .tk { font-size: 3vw; margin-top: .5vw; }
+    .latest .state { font-size: 2.2vw; margin-top: .6vw; }
+    .latest .state span { display: inline-block; background: var(--bg); padding: .3vw 1.4vw; border-radius: 999px; }
+    .list { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1vw; }
+    .item { background: rgba(255,255,255,.08); border-radius: 1vw; padding: 1.1vw 1.5vw; display: flex; justify-content: space-between; align-items: center; gap: 1vw; }
+    .item .n { font-weight: 800; font-size: 2vw; }
+    .item .tk { font-size: 1.8vw; }
+    .item .p { opacity: .85; font-size: 1.5vw; }
+    .item .s { font-size: 1.6vw; white-space: nowrap; text-align: right; }
+    .claimed { color: #7ee2a8; } .waiting { color: var(--accent); } .late { color: #ff8a80; }
+    .foot { margin-top: auto; padding-top: 1.2vw; font-size: 1.5vw; opacity: .9; text-align: center; }
+    .empty { text-align: center; opacity: .75; font-size: 3vw; padding: 6vw 0; }
+
+    .side { width: 22vw; flex: 0 0 22vw; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .side .qrbox { background: #fff; border-radius: 1.2vw; padding: 1.2vw; }
+    .side .qrbox svg { width: 17vw; height: 17vw; display: block; }
+    .side .scan { font-family: var(--display); text-transform: uppercase; font-size: 2.6vw; font-weight: 700; margin-top: 1.2vw; line-height: 1.15; }
+    .side .free { font-size: 1.6vw; opacity: .85; margin-top: .4vw; }
+    .side .count { font-size: 1.5vw; opacity: .75; margin-top: 1.5vw; }
+    .site { font-weight: 800; letter-spacing: .15vw; }
+    .side .site { font-size: 1.8vw; margin-top: 1.4vw; color: var(--accent); }
+    #viewEnter .site { font-size: 2.4vw; color: var(--accent); margin-top: .6vw; }
+
+    /* Full-screen takeover for each new winner */
+    #takeover { position: fixed; inset: 0; z-index: 20; background: var(--accent); color: var(--accent-ink); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 4vw; }
+    #takeover .t1 { font-family: var(--display); font-size: 3.6vw; font-weight: 700; letter-spacing: .4vw; text-transform: uppercase; }
+    #takeover .t2 { font-family: var(--display); font-size: 11vw; font-weight: 700; line-height: 1; margin: 1.5vw 0; }
+    #takeover .t3 { font-size: 3.6vw; font-weight: 800; }
+    #takeover .t4 { font-size: 5vw; background: var(--bg); color: var(--bg-ink); border-radius: 1.2vw; padding: 1vw 2.4vw; margin: 2vw 0 1.5vw; }
+    #takeover .t5 { font-size: 2.8vw; }
+    #takeover.show { animation: pop .5s ease-out, glow 1s ease-in-out 1s 6; }
+    @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes glow { 50% { background: color-mix(in srgb, var(--accent) 45%, #fff); } }
+
+    /* Alternate TV screens (staff dashboard → TV tab) */
+    .screen { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 4vw 6vw; }
+    .screen h2 { font-size: 5.5vw; margin: 0 0 1.5vw; text-transform: uppercase; }
+    .screen .lead { font-size: 2.4vw; opacity: .9; }
+    #viewEnter .qrbig { background: #fff; border-radius: 2vw; padding: min(2vw, 3vh); margin: min(1.6vw, 2.5vh) 0; }
+    #viewEnter .qrbig svg { width: min(30vw, 46vh); height: min(30vw, 46vh); display: block; }
+    #prizeGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(26vw, 1fr)); gap: 1.4vw; width: 100%; margin-top: 2vw; }
+    .prize-card { background: rgba(255,255,255,.08); border-radius: 1.4vw; padding: 1.8vw; text-align: left; }
+    .prize-card .pn { font-family: var(--display); font-size: 2.9vw; font-weight: 600; }
+    .prize-card .ps { font-size: 1.6vw; opacity: .8; }
+    .prize-card .pr { font-size: 2vw; margin-top: .8vw; color: var(--accent); font-weight: 700; }
+    .prize-card.out .pr { color: #ff8a80; }
+    #msgText { font-family: var(--display); text-transform: uppercase; font-size: 7.5vw; font-weight: 700; line-height: 1.1; white-space: pre-line; }
+    #conn { position: fixed; right: 1.5vw; bottom: 1.2vw; font-size: 1.3vw; padding: .4vw 1vw; border-radius: 999px;
+      background: rgba(180,35,24,.9); color: #fff; z-index: 30; }
+    @media (max-width: 700px) {
+      body { font-size: 16px; overflow: auto; cursor: auto; }
+      .wrap-tv { flex-direction: column; } .side { width: auto; flex: none; } .list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap-tv">
+    <div class="board">
+      <h1 id="title"></h1>
+      <div class="sub" id="sub"></div>
+      <div id="content"><div class="empty">Loading…</div></div>
+      <div class="foot">Winners: come to <span id="where">the prize table</span> with your ticket code. <b>Must be present to win.</b></div>
+    </div>
+    <div class="side hidden" id="side">
+      <div class="qrbox" id="qr"></div>
+      <div class="scan">Scan to enter!</div>
+      <div class="free">Free · <span id="tpg">5</span> tickets each</div>
+      <div class="count" id="count"></div>
+      <div class="site siteText"></div>
+    </div>
+  </div>
+
+  <div class="screen hidden" id="viewEnter">
+    <h2>Free swag giveaway!</h2>
+    <div class="lead">Scan with your phone camera · <b><span class="tpg2">5</span> free tickets</b> · winners drawn all game</div>
+    <div class="qrbig" id="qrBig"></div>
+    <div class="lead" id="enterCount"></div>
+    <div class="site siteText"></div>
+  </div>
+  <div class="screen hidden" id="viewPrizes">
+    <h2>🎁 Up for grabs tonight</h2>
+    <div class="lead">Scan the QR code to enter. It's free!</div>
+    <div id="prizeGrid"></div>
+  </div>
+  <div class="screen hidden" id="viewMessage">
+    <div id="msgText"></div>
+  </div>
+
+  <div id="takeover" class="hidden" aria-live="assertive">
+    <div class="t1">🎉 We have a winner! 🎉</div>
+    <div class="t2" id="toName"></div>
+    <div class="t3" id="toPrize"></div>
+    <div class="t4 tk" id="toTicket"></div>
+    <div class="t5" id="toWhere"></div>
+  </div>
+  <div id="conn" class="hidden">Reconnecting…</div>
+
+  <?!= include('ClientLib') ?>
+  <?!= include('QrLib') ?>
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+    var POLL_MS = 5000, TAKEOVER_MS = 10000;
+    var seen = null;            // tickets already on screen (null until the first load, so we don't replay old winners)
+    var queue = [], showing = false;
+    var last = null, skew = 0, lastOk = Date.now(), loadedAt = Date.now(), qrUrl = null;
+
+    function load() {
+      call('getDisplayData').then(function (d) {
+        lastOk = Date.now(); skew = d.serverTime - Date.now(); last = d;
+        $('conn').classList.add('hidden');
+        var fresh = d.winners.filter(function (w) { return seen && !seen[w.ticket] && w.status === 'Awaiting Claim'; });
+        seen = seen || {};
+        d.winners.forEach(function (w) { seen[w.ticket] = true; });
+        fresh.reverse().forEach(function (w) { queue.push(w); }); // oldest first
+        render(d);
+        nextTakeover();
+      }).catch(function () { /* keep the last board; the watchdog shows "Reconnecting…" */ });
+    }
+
+    function remaining(w) {
+      if (!w.deadline) return '';
+      var s = Math.round((w.deadline - (Date.now() + skew)) / 1000);
+      return s > 0 ? Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) : '0:00';
+    }
+    function stateHtml(w, big) {
+      if (w.status === 'Claimed') return '<span class="claimed">✔ Claimed</span>';
+      if (!w.deadline) return '<span class="waiting">Come claim!</span>';
+      var r = remaining(w), late = r === '0:00';
+      return '<span class="' + (late ? 'late' : 'waiting') + '" data-deadline="' + w.deadline + '">' +
+        (late ? 'Time\'s up' : (big ? 'Come claim! ' : '') + r + ' left') + '</span>';
+    }
+
+    function applyTheme(t) {
+      if (!t) return;
+      for (var k in t) if (/^--[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/.test(t[k])) document.documentElement.style.setProperty(k, t[k]);
+    }
+
+    function render(d) {
+      applyTheme(d.theme);
+      document.querySelectorAll('.siteText').forEach(function (el) { el.textContent = d.website || ''; });
+      $('where').textContent = d.claimLocation || 'the prize table';
+      $('title').textContent = '🏈 ' + d.title + ' Winners';
+      $('sub').textContent = d.venue + (d.website ? ' · ' + d.website : '') + ' · ' + d.guests + ' guests entered';
+      $('tpg').textContent = d.ticketsPerGuest || 5;
+      $('count').textContent = d.guests + ' entered so far';
+      var showQr = !!(d.registrationOpen && d.registerUrl);
+      $('side').classList.toggle('hidden', !showQr);
+      if (showQr && qrUrl !== d.registerUrl) {
+        renderQr($('qr'), d.registerUrl);
+        renderQr($('qrBig'), d.registerUrl);
+        qrUrl = d.registerUrl;
+      }
+      document.querySelectorAll('.tpg2').forEach(function (el) { el.textContent = d.ticketsPerGuest || 5; });
+      $('enterCount').textContent = d.guests + ' guests already entered';
+      $('prizeGrid').innerHTML = (d.prizes || []).map(function (p) {
+        return '<div class="prize-card' + (p.remaining < 1 ? ' out' : '') + '"><div class="pn">' + esc(p.name) + '</div>' +
+          (p.sponsor ? '<div class="ps">from ' + esc(p.sponsor) + '</div>' : '') +
+          '<div class="pr">' + (p.remaining < 1 ? 'All given away' : p.remaining + ' left') + '</div></div>';
+      }).join('') || '<div class="lead">Prizes announced soon!</div>';
+      $('msgText').textContent = d.tvMessage || '';
+      applyMode();
+      var c = $('content');
+      if (!d.winners.length) { c.innerHTML = '<div class="empty">First winner coming soon. Good luck!</div>'; return; }
+      var top = d.winners[0], rest = d.winners.slice(1);
+      c.innerHTML =
+        '<div class="latest"><div class="label">Latest winner</div>' +
+        '<div class="name">' + esc(top.name) + '</div><div class="prize">wins ' + esc(top.prize) + '</div>' +
+        '<div class="tk">Ticket ' + esc(top.ticket) + '</div><div class="state">' + stateHtml(top, true) + '</div></div>' +
+        '<div class="list">' + rest.map(function (w) {
+          return '<div class="item"><div><div class="n">' + esc(w.name) + '</div><div class="tk">' + esc(w.ticket) + '</div>' +
+            '<div class="p">' + esc(w.prize) + '</div></div><div class="s">' + stateHtml(w, false) + '</div></div>';
+        }).join('') + '</div>';
+    }
+
+    // Which screen the TV shows. "rotate" cycles; screens with nothing to show are skipped.
+    var ROTATION = ['winners', 'enter', 'prizes'], rotIdx = 0, ROTATE_MS = 15000;
+    function usable(m) {
+      if (!last) return m === 'winners';
+      if (m === 'enter') return !!(last.registrationOpen && last.registerUrl);
+      if (m === 'prizes') return !!(last.prizes && last.prizes.length);
+      if (m === 'message') return !!last.tvMessage;
+      return true;
+    }
+    function currentMode() {
+      var m = last && last.tvMode || 'winners';
+      if (m === 'rotate') {
+        for (var i = 0; i < ROTATION.length; i++) {
+          var cand = ROTATION[(rotIdx + i) % ROTATION.length];
+          if (usable(cand)) return cand;
+        }
+        return 'winners';
+      }
+      return usable(m) ? m : 'winners';
+    }
+    function applyMode() {
+      var m = currentMode();
+      $('viewEnter').classList.toggle('hidden', m !== 'enter');
+      $('viewPrizes').classList.toggle('hidden', m !== 'prizes');
+      $('viewMessage').classList.toggle('hidden', m !== 'message');
+      document.body.dataset.mode = m;
+    }
+    setInterval(function () {
+      if (last && last.tvMode === 'rotate' && !showing) { rotIdx = (rotIdx + 1) % ROTATION.length; applyMode(); }
+    }, ROTATE_MS);
+
+    function nextTakeover() {
+      if (showing || !queue.length) return;
+      var w = queue.shift();
+      showing = true;
+      $('toName').textContent = w.name;
+      $('toPrize').textContent = 'wins ' + w.prize;
+      $('toTicket').textContent = w.ticket;
+      $('toWhere').textContent = 'Come to ' + (last && last.claimLocation || 'the prize table') +
+        (w.deadline ? ' by ' + fmtTime(w.deadline) : '') + ' to claim!';
+      var t = $('takeover');
+      t.classList.remove('hidden', 'show'); void t.offsetWidth; t.classList.add('show');
+      setTimeout(function () { t.classList.add('hidden'); showing = false; nextTakeover(); }, TAKEOVER_MS);
+    }
+
+    // Tick countdowns every second without re-fetching.
+    setInterval(function () {
+      document.querySelectorAll('[data-deadline]').forEach(function (el) {
+        var w = { deadline: +el.dataset.deadline, status: 'Awaiting Claim' };
+        var r = remaining(w), late = r === '0:00', big = el.textContent.indexOf('Come claim') === 0;
+        el.className = late ? 'late' : 'waiting';
+        el.textContent = late ? 'Time\'s up' : (big ? 'Come claim! ' : '') + r + ' left';
+      });
+    }, 1000);
+
+    // Watchdog: show a notice after 45 s without data; reload after 5 min, or every 4 h for a fresh session.
+    setInterval(function () {
+      var stale = Date.now() - lastOk;
+      $('conn').classList.toggle('hidden', stale < 45000);
+      if (!showing && (stale > 300000 || Date.now() - loadedAt > 4 * 3600000)) location.reload();
+    }, 5000);
+
+    // Ask the laptop not to sleep while the board is up (not every browser allows this; see docs/TV_SETUP.md).
+    var wakeLock = null;
+    function keepAwake() {
+      try {
+        if (navigator.wakeLock && document.visibilityState === 'visible') {
+          navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+        }
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', keepAwake);
+    keepAwake();
+
+    // When embedded by tv/tv.html, pass "F" up so the launcher can go full screen even if the board has focus.
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'f' || e.key === 'F') { try { window.top.postMessage('raffle-tv-fullscreen', '*'); } catch (err) {} }
+    });
+
+    load();
+    setInterval(load, POLL_MS);
+  </script>
+</body>
+</html>

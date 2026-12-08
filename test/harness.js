@@ -16,7 +16,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
-const SRC = path.join(__dirname, '..', 'apps-script');
+const SRC = process.env.RAFFLE_SRC || path.join(__dirname, '..', 'apps-script');
 
 const isDate = (v) => Object.prototype.toString.call(v) === '[object Date]';
 
