@@ -14,7 +14,8 @@
       organizations under county permits. Calling this a free **"giveaway"** or **"drawing"** may be
       safer than "raffle". The title is one setting (dashboard → Settings).
 - [ ] **"Super Bowl" is an NFL trademark.** The NFL actively polices non-sponsors using it in
-      promotions. Your February form was titled "Big Game Raffle". Consider keeping "Big Game".
+      promotions. The default title is now "Big Game Swag Raffle" (as your February form was);
+      keep "Super Bowl" out of the title, event name, TV message, emails and signs.
 - [ ] **Official rules** page (link it in Settings): sponsor (Skye Bar), eligibility (21+, present at
       the venue), entry period, how to enter free, one entry per person, number and approximate value of
       prizes, how winners are selected and notified, claim deadline and what happens to unclaimed

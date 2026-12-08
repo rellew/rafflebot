@@ -33,7 +33,7 @@ window.google = { script: { run: (function make(ok, fail) {
 
 function renderTemplate(env, file, vars) {
   let html = fs.readFileSync(path.join(SRC, file + '.html'), 'utf8');
-  html = html.replace(/<\?!= include\('(\w+)'\) \?>/g, (_, n) => fs.readFileSync(path.join(SRC, n + '.html'), 'utf8'));
+  html = html.replace(/<\?!= include\('(\w+)'\) \?>/g, (_, n) => env.run('include', n));
   html = html.replace(/<\?!= (\w+) \?>/g, (_, v) => vars[v]);
   html = html.replace(/<\?= (\w+) \?>/g, (_, v) => String(vars[v]).replace(/</g, '&lt;'));
   return html.replace('<head>', '<head>' + STUB);

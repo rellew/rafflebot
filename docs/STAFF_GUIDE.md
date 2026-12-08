@@ -45,3 +45,12 @@ the TV, and they get an email.
 - "Session expired": sign in again.
 - Total outage: write down names/ticket codes by hand and enter them later. The spreadsheet has
   every guest and ticket.
+
+## Branding
+
+Dashboard → **Settings → Branding** holds the website shown on the sign-up page, the TV and winner
+emails, plus three colors: **Main** (buttons, latest-winner card), **Dark** (page header, TV
+background) and **Highlight** (the full-screen winner alert). They start as Skye Bar's teal
+(#377185), black (#110f0e) and coral (#e29268) from skyebaroc.com, with the site's Oswald
+headings. Text color is picked automatically so it stays readable. The TV updates within about
+5 seconds of saving.

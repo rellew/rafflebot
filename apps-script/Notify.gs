@@ -57,11 +57,19 @@ function sendWinnerEmail_(guest, draw, settings) {
   var quota = MailApp.getRemainingDailyQuota();
   if (quota < 1) return { status: 'Failed', detail: 'Daily Gmail sending limit reached. Use the TV display or tell the guest in person.' };
   var text = winnerMessage_(guest, draw, settings);
-  var html = '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">' +
+  var t = theme_();
+  var site = settings.websiteUrl
+    ? ' · <a href="' + escapeHtml_(settings.websiteUrl) + '" style="color:#666">' + escapeHtml_(websiteLabel_(settings.websiteUrl)) + '</a>'
+    : '';
+  var html = '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;max-width:560px">' +
+    '<div style="background:' + t['--bg'] + ';color:' + t['--bg-ink'] + ';padding:14px 18px;border-radius:10px 10px 0 0;font-weight:bold;font-size:18px">' +
+    escapeHtml_(settings.venueName) + '</div>' +
+    '<div style="border:1px solid #ddd;border-top:0;padding:18px;border-radius:0 0 10px 10px">' +
     '<h2 style="margin:0 0 12px">You won! 🏈</h2><p>' + escapeHtml_(text) + '</p>' +
-    '<p style="font-size:28px;font-weight:bold;letter-spacing:2px">' + escapeHtml_(draw.TicketId) + '</p>' +
+    '<p style="display:inline-block;font-size:28px;font-weight:bold;letter-spacing:2px;background:' + t['--accent'] +
+    ';color:' + t['--accent-ink'] + ';padding:6px 14px;border-radius:8px">' + escapeHtml_(draw.TicketId) + '</p>' +
     '<p style="color:#666;font-size:13px">You are receiving this because you entered the ' + escapeHtml_(settings.raffleTitle) +
-    ' at ' + escapeHtml_(settings.venueName) + '.</p></div>';
+    ' at ' + escapeHtml_(settings.venueName) + site + '.</p></div></div>';
   MailApp.sendEmail({
     to: guest.Email,
     subject: 'You won at ' + settings.venueName + '! Come claim your prize',

@@ -16,6 +16,8 @@ function getDisplayData() {
   return {
     title: settings.raffleTitle,
     venue: settings.venueName,
+    website: websiteLabel_(settings.websiteUrl),
+    theme: theme_(),
     registrationOpen: settings.registrationOpen,
     claimLocation: settings.claimLocation,
     ticketsPerGuest: settings.ticketsPerGuest,

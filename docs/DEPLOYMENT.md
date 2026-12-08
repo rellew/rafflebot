@@ -44,7 +44,8 @@ in February works.
 
 ## 4. Configure the event (staff dashboard)
 1. Open the staff link, sign in with your name and the passcode.
-2. **Settings:** check the title and venue, **Claim location** (default "the prize table"), repeat-winner
+2. **Settings:** check the title and venue, the **Branding** section (website and colors, preset to
+   skyebaroc.com's teal, black and coral), **Claim location** (default "the prize table"), repeat-winner
    mode, claim window (default 15 minutes), rounds, and links to the official rules and a privacy
    contact. Rules and privacy are strongly recommended; see `LAUNCH_CHECKLIST.md`.
 3. **Prizes:** add each item of swag with its quantity and sponsor.

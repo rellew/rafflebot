@@ -496,7 +496,8 @@ test('TV display shows only first name + last initial, never contact details', (
   assert.equal(d.winners[0].name, 'Bethany P.');
   assert.match(d.registerUrl, /\/exec$/, 'TV gets the QR target while registration is open');
   const s = JSON.stringify(d);
-  for (const leak of ['Pennewell', 'bp@example', '9613', 'G-']) assert.ok(!s.includes(leak), leak);
+  const guestId = env.table('Guests')[0].GuestId;
+  for (const leak of ['Pennewell', 'bp@example', '9613', guestId]) assert.ok(!s.includes(leak), leak);
 });
 
 test('unsubscribe link withdraws consent; tampered links are rejected', () => {
@@ -506,7 +507,7 @@ test('unsubscribe link withdraws consent; tampered links are rejected', () => {
   env.newExecution();
   const url = env.ctx.unsubscribeUrl_(g.GuestId);
   const t = new URL(url).searchParams.get('t');
-  assert.equal(env.run('doGet', { parameter: { view: 'unsubscribe', g: g.GuestId, t: t.slice(0, -1) + 'x' } }).vars.heading, 'Hmm…');
+  assert.equal(env.run('doGet', { parameter: { view: 'unsubscribe', g: g.GuestId, t: t.slice(0, -1) + (t.slice(-1) === 'x' ? 'y' : 'x') } }).vars.heading, 'Hmm…');
   const page = env.run('doGet', { parameter: { view: 'unsubscribe', g: g.GuestId, t } });
   assert.equal(page.vars.heading, 'Unsubscribed');
   const after = env.table('Guests')[0];
@@ -640,7 +641,7 @@ test('live ticket status: signed access, shows wins, cache refreshes, unknown af
   assert.deepEqual(s.wins, []);
   assert.deepEqual(s.tickets, reg.tickets);
   assert.equal(s.claimLocation, 'the prize table');
-  assert.equal(env.run('getMyStatus', reg.guestId, reg.statusToken.slice(0, -1) + 'x').ok, false, 'forged token');
+  assert.equal(env.run('getMyStatus', reg.guestId, reg.statusToken.slice(0, -1) + (reg.statusToken.slice(-1) === 'x' ? 'y' : 'x')).ok, false, 'forged token');
   const other = register(env);
   assert.equal(env.run('getMyStatus', other.guestId, reg.statusToken).ok, false, 'token is per guest');
   assert.ok(!JSON.stringify(s).includes('@'), 'no contact details');
@@ -689,4 +690,39 @@ test('staff can switch the TV screen; TV data carries mode, message and prize st
   assert.equal(env.run('adminSaveSettings', token, { raffleTitle: 'Big Game Giveaway' }).settings.tvMode, 'rotate',
     'saving the Settings form does not reset the TV screen');
   assert.ok(env.table('AuditLog').some((a) => a.Action === 'tv'));
+});
+
+test('branding: no "Super Bowl" by default; website and brand colors reach every page, the TV and email', () => {
+  const env = setup();
+  const token = login(env);
+  const pub = env.run('getPublicConfig');
+  assert.ok(!/super ?bowl/i.test(JSON.stringify(pub)), 'default names avoid the NFL trademark');
+
+  const r = env.run('adminSaveSettings', token, {
+    websiteUrl: 'www.example.com/', brandColor: '#C8102E', darkColor: '#000', accentColor: '#ffffff'
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.settings.websiteUrl, 'https://www.example.com/');
+  assert.equal(r.settings.darkColor, '#000000');
+
+  const d = env.run('getDisplayData');
+  assert.equal(d.website, 'example.com');
+  assert.equal(d.theme['--brand'], '#c8102e');
+  assert.equal(d.theme['--brand-ink'], '#ffffff');
+  assert.equal(d.theme['--bg-ink'], '#ffffff', 'white text on black');
+  assert.equal(d.theme['--accent-ink'], '#111111', 'dark text on white');
+  assert.equal(env.run('getPublicConfig').websiteLabel, 'example.com');
+
+  const css = env.run('include', 'Styles');
+  assert.match(css, /:root\{--brand:#c8102e;/);
+
+  register(env);
+  drawOne(env, token);
+  assert.match(env.state.mail[0].htmlBody, /example\.com/);
+  assert.match(env.state.mail[0].htmlBody, /background:#000000/);
+
+  for (const bad of [{ brandColor: 'red' }, { brandColor: '#12345g' }, { accentColor: '</style><script>' },
+    { websiteUrl: 'javascript:alert(1)' }, { websiteUrl: 'https://x.com/"><script>' }]) {
+    assert.equal(env.run('adminSaveSettings', token, bad).ok, false, JSON.stringify(bad));
+  }
 });

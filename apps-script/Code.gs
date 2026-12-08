@@ -45,7 +45,9 @@ function safeJson_(obj) {
 /** Used by templates: <?!= include('Styles') ?> */
 function include(name) {
   if (['Styles', 'ClientLib', 'QrLib'].indexOf(name) < 0) throw new Error('include: not allowed');
-  return HtmlService.createHtmlOutputFromFile(name).getContent();
+  var html = HtmlService.createHtmlOutputFromFile(name).getContent();
+  // Brand colors from Settings override the defaults in Styles.html.
+  return name === 'Styles' ? html + themeCss_() : html;
 }
 
 // ---------------------------------------------------------------------------
