@@ -730,7 +730,7 @@ function adminSetTv(token, mode, message) {
 /** URLs for the QR code / TV display. */
 function adminLinks(token) {
   return api_(token, function () {
-    var url = ScriptApp.getService().getUrl();
+    var url = execUrl_();
     return { registerUrl: url, displayUrl: url + '?view=display', adminUrl: url + '?view=staff' };
   });
 }
@@ -860,6 +860,7 @@ function assertSpreadsheetUser_() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   var view = p.view || 'register';
+  rememberExecUrl_();
   var settings = getSettings_();
   var page;
   if (view === 'staff') {
@@ -945,11 +946,37 @@ function menuSetPasscode() {
   }
 }
 
+/**
+ * From the spreadsheet menu, ScriptApp.getService().getUrl() can return the editor-only test URL
+ * (ending /dev), which shows "Page not found" to guests. Inside the live web app it returns the
+ * real /exec URL, so the first page load stores it for the menu to use.
+ */
+function rememberExecUrl_() {
+  try {
+    var url = ScriptApp.getService().getUrl();
+    if (!url || !/\/exec$/.test(url)) return;
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty('EXEC_URL') !== url) props.setProperty('EXEC_URL', url);
+  } catch (err) { /* never block a page load over this */ }
+}
+
+/** The public /exec URL, or '' if it is not known yet. */
+function execUrl_() {
+  var url = ScriptApp.getService().getUrl() || '';
+  if (/\/exec$/.test(url)) return url;
+  return PropertiesService.getScriptProperties().getProperty('EXEC_URL') || '';
+}
+
 function menuShowLinks() {
   assertSpreadsheetUser_();
-  var url = ScriptApp.getService().getUrl();
+  var url = execUrl_();
   if (!url) {
-    SpreadsheetApp.getUi().alert('Not deployed yet. In the Apps Script editor choose Deploy → New deployment → Web app.');
+    SpreadsheetApp.getUi().alert('Raffle links',
+      'Google has not given the menu the live link yet. In the Apps Script editor choose ' +
+      'Deploy → Manage deployments, copy the "Web app" URL (it ends in /exec) and open it once. ' +
+      'After that, this menu shows all three links.\n\n' +
+      'Not deployed yet? Choose Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).',
+      SpreadsheetApp.getUi().ButtonSet.OK);
     return;
   }
   var html = HtmlService.createHtmlOutput(
@@ -1508,7 +1535,7 @@ function getDisplayData() {
     registrationOpen: settings.registrationOpen,
     claimLocation: settings.claimLocation,
     ticketsPerGuest: settings.ticketsPerGuest,
-    registerUrl: settings.registrationOpen ? ScriptApp.getService().getUrl() : '',
+    registerUrl: settings.registrationOpen ? execUrl_() : '',
     tvMode: settings.tvMode,
     tvMessage: settings.tvMessage,
     prizes: readTable_('Prizes').filter(function (p) { return isTruthy(p.Active); }).map(function (p) {
@@ -1546,7 +1573,7 @@ function unsubscribeToken_(guestId) {
 }
 
 function unsubscribeUrl_(guestId) {
-  return ScriptApp.getService().getUrl() + '?view=unsubscribe&g=' + encodeURIComponent(guestId) +
+  return execUrl_() + '?view=unsubscribe&g=' + encodeURIComponent(guestId) +
     '&t=' + unsubscribeToken_(guestId);
 }
 

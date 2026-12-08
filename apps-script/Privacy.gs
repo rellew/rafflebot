@@ -21,7 +21,7 @@ function getDisplayData() {
     registrationOpen: settings.registrationOpen,
     claimLocation: settings.claimLocation,
     ticketsPerGuest: settings.ticketsPerGuest,
-    registerUrl: settings.registrationOpen ? ScriptApp.getService().getUrl() : '',
+    registerUrl: settings.registrationOpen ? execUrl_() : '',
     tvMode: settings.tvMode,
     tvMessage: settings.tvMessage,
     prizes: readTable_('Prizes').filter(function (p) { return isTruthy(p.Active); }).map(function (p) {
@@ -59,7 +59,7 @@ function unsubscribeToken_(guestId) {
 }
 
 function unsubscribeUrl_(guestId) {
-  return ScriptApp.getService().getUrl() + '?view=unsubscribe&g=' + encodeURIComponent(guestId) +
+  return execUrl_() + '?view=unsubscribe&g=' + encodeURIComponent(guestId) +
     '&t=' + unsubscribeToken_(guestId);
 }
 

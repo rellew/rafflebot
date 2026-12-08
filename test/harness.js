@@ -143,7 +143,7 @@ function createEnv(opts = {}) {
   const ui = {
     alert: (...a) => { state.uiLog.push(a); return 'YES'; },
     prompt: () => ({ getSelectedButton: () => 'OK', getResponseText: () => '' }),
-    ButtonSet: { OK_CANCEL: 'OK_CANCEL', YES_NO: 'YES_NO' },
+    ButtonSet: { OK: 'OK', OK_CANCEL: 'OK_CANCEL', YES_NO: 'YES_NO' },
     Button: { OK: 'OK', YES: 'YES' },
     createMenu: () => ({ addItem() { return this; }, addSeparator() { return this; }, addToUi() {} }),
     showModalDialog: () => {}
@@ -215,7 +215,7 @@ function createEnv(opts = {}) {
       getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }),
       getScriptTimeZone: () => 'America/New_York'
     },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/FAKE/exec' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => state.serviceUrl || 'https://script.google.com/macros/s/FAKE/exec' }) },
     HtmlService: {
       XFrameOptionsMode: { ALLOWALL: 'ALLOWALL', DEFAULT: 'DEFAULT' },
       createTemplateFromFile: (name) => {

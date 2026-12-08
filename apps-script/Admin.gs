@@ -274,7 +274,7 @@ function adminSetTv(token, mode, message) {
 /** URLs for the QR code / TV display. */
 function adminLinks(token) {
   return api_(token, function () {
-    var url = ScriptApp.getService().getUrl();
+    var url = execUrl_();
     return { registerUrl: url, displayUrl: url + '?view=display', adminUrl: url + '?view=staff' };
   });
 }

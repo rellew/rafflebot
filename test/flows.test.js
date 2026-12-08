@@ -726,3 +726,19 @@ test('branding: no "Super Bowl" by default; website and brand colors reach every
     assert.equal(env.run('adminSaveSettings', token, bad).ok, false, JSON.stringify(bad));
   }
 });
+
+test('links: the menu never hands out the editor-only /dev URL', () => {
+  const env = setup();
+  const DEV = 'https://script.google.com/macros/s/SCRIPTID/dev';
+  const EXEC = 'https://script.google.com/macros/s/DEPLOYID/exec';
+  env.state.serviceUrl = DEV;                       // what the spreadsheet menu sees
+  assert.equal(env.run('execUrl_'), '', 'unknown until the live app is opened');
+  env.state.serviceUrl = EXEC;                      // first visit to the live web app
+  env.run('doGet', { parameter: {} });
+  env.state.serviceUrl = DEV;
+  assert.equal(env.run('execUrl_'), EXEC);
+  const token = login(env);
+  assert.equal(env.run('adminLinks', token).registerUrl, EXEC);
+  assert.equal(env.run('getDisplayData').registerUrl, EXEC);
+  assert.match(env.run('unsubscribeUrl_', 'G-TEST-0000'), /^https:\/\/script\.google\.com\/macros\/s\/DEPLOYID\/exec\?view=unsubscribe/);
+});

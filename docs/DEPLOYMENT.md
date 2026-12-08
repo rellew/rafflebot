@@ -39,10 +39,16 @@ in February works.
 1. In the Apps Script editor: **Deploy → New deployment** → type **Web app**.
 2. *Execute as:* **Me**. *Who has access:* **Anyone**.
 3. **Deploy** → copy the **Web app URL** (ends in `/exec`). This is the permanent QR code link.
-4. Back in the sheet, **Raffle → Show links** lists:
+4. Open that `/exec` link once yourself. After that, **Raffle → Show links** in the sheet lists all three.
+   You can also build them by hand from the `/exec` link:
    - Guest registration: `…/exec`
    - Staff dashboard: `…/exec?view=staff` (bookmark it on the staff tablet or phone)
    - TV winner board: `…/exec?view=display` (for the bar TV; see `TV_SETUP.md`)
+
+> **"Page not found"?** (1) Use the link ending in `/exec`. A link ending in `/dev` is the editor's test
+> link and won't work for guests. (2) If you're signed in to more than one Google account, Google can
+> show "Page not found" or "unable to open the file". Test in a private/incognito window, which is
+> also how guests see it. (3) Check the deployment's **Who has access** is **Anyone**.
 
 > **Updating code later without changing the QR code:** Deploy → **Manage deployments** → ✏ Edit →
 > Version: **New version** → Deploy. Don't use "New deployment" again; that creates a new URL.
